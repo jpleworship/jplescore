@@ -1,5 +1,6 @@
 /* 목록 · 연주목록 · 공유 · 설정 */
 const VERS=[
+ ['0.9.1','2026.12.30',['편집 화면 뒤로 가기','새 기본 로고']],
  ['0.9','2026.12.30',['글상자 · 무료 글꼴 39종','로고 디자인 고르기','가운데 기준 자르기']],
  ['0.8','2026.12.30',['음표 그리기 모드','오선지 여러 장 · 쪽 추가','새 로고와 인트로']],
  ['0.7','2026.12.30',['새 손글씨 인식','4마디 · 8마디 악보','끌어서 크기 조절']],
@@ -90,7 +91,7 @@ const KN={' ':'스페이스',ArrowRight:'→',ArrowLeft:'←',ArrowDown:'↓',Ar
 /* 로고 디자인 */
 function logoDlg(){const c=introGet(),m=modal('로고 디자인',`<div id="lgP"></div><div class="lgd">${INTRO_D.map(d=>`<button data-d="${d[0]}" aria-label="${d[2]}"><i style="-webkit-mask-image:url(logo/${d[0]}.png);mask-image:url(logo/${d[0]}.png);aspect-ratio:${d[1]}"></i></button>`).join('')}</div><div class="lgc">${INTRO_C.map(k=>`<button class="dot" data-k="${k}" style="--c:${k}" aria-label="색 ${k}"></button>`).join('')}</div>`,{cls:'sm',foot:`<button class="btn" id="lgV">${I('player-play')}미리 보기</button><button class="btn pri" id="lgO">적용</button>`});
  const dr=()=>{m.$('#lgP').innerHTML=introHtml(c.d,c.c);m.querySelectorAll('[data-d]').forEach(b=>{b.classList.toggle('on',b.dataset.d===c.d);b.style.color=c.c});m.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===c.c))};dr();m.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{c.d=b.dataset.d;dr()});m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{c.c=b.dataset.k;dr()});
- m.$('#lgV').onclick=()=>introPlay(c.d,c.c);m.$('#lgO').onclick=()=>{try{localStorage.setItem('jplescore.intro',JSON.stringify(c))}catch(e){}logo2();m.close();toast('로고를 바꿨어요')}}
+ m.$('#lgV').onclick=()=>introPlay(c.d,c.c);m.$('#lgO').onclick=()=>{try{localStorage.setItem('jplescore.logo',JSON.stringify(c))}catch(e){}logo2();m.close();toast('로고를 바꿨어요')}}
 const logo2=()=>{const c=introGet(),e=document.querySelector('.logo2'),d=INTRO_D.find(d=>d[0]===c.d);e.style.webkitMaskImage=e.style.maskImage=`url(logo/${c.d}.png)`;e.style.aspectRatio=d[1];e.style.setProperty('--lc',c.c)};logo2();
 function settings(){const m=modal('설정',`${appRows()}<label class="f">내 이름<input id="gN" value="${esc(SET.name)}" placeholder="필기를 나눌 때 보여요"></label><label class="opt"><span><b>손가락으로도 그리기</b><small>펜을 쓰기 시작하면 손가락은 넘기기와 확대만 해요. 켜면 손가락으로도 그려져요</small></span><input type="checkbox" id="gF" ${SET.finger?'checked':''}></label>
  <button class="opt" id="gL">${I('wand')}<span><b>로고 디자인</b><small>켤 때 나오는 인트로의 글씨와 색</small></span></button><button class="opt" id="gP">${I('bluetooth')}<span><b>블루투스 페달</b><small id="gK"></small></span></button><button class="opt" id="gB">${I('upload')}<span><b>전체 백업</b><small>모든 악보, 필기, 연주목록을 파일 하나로 저장해요</small></span></button><button class="opt" id="gR">${I('download')}<span><b>백업 되살리기</b><small>지금 있는 악보는 그대로 두고 없는 것만 채워요</small></span></button><p class="hint" style="margin-top:14px">악보와 필기는 이 기기 안에만 저장되고 다른 곳으로 올라가지 않아요. 앱을 지우면 함께 사라지니 가끔 백업해 두세요.${DB.temp?' <b>지금은 저장이 막힌 상태라 닫으면 사라져요.</b>':''}</p>`,{onclose:()=>{SET.name=m.$('#gN').value.trim();saveSet()}});
