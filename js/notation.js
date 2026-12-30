@@ -1,0 +1,302 @@
+/* 제이플스코어 — 오선지 모델 · 조판 · 재생 · 손그림 음표 인식
+   좌표: 페이지 가로 1000, 세로 1414. sp = 오선 한 칸.
+   pos = 맨 윗줄이 0, 아래로 반 칸마다 +1 */
+(function(root){
+const PW=1000,PH=1414,X0=56,X1=944;
+const TPL={
+ lead:{name:'찬양 악보',desc:'코드·가사 자리가 넓은 8단',sp:12,top:190,pitch:150,n:8,st:[['g',0]]},
+ blank:{name:'기본 오선지',desc:'한 단씩 10줄',sp:12,top:180,pitch:121,n:10,st:[['g',0]]},
+ grand:{name:'큰보표',desc:'건반용 5단',sp:12,top:180,pitch:238,n:5,st:[['g',0],['f',106]]},
+ satb:{name:'4성부 합창',desc:'소프라노·알토·테너·베이스 3단',sp:10,top:180,pitch:402,n:3,st:[['g',0],['g',92],['g8',184],['f',276]]},
+ bars:{name:'4마디 오선지',desc:'한 줄을 네 칸으로 나눈 8단',sp:12,top:190,pitch:150,n:8,st:[['g',0]]},
+ mini:{hidden:1,name:'작은 오선',desc:'',sp:20,top:110,pitch:300,n:1,st:[['g',0]]},
+ tab:{name:'기타 타브',desc:'오선 + 6줄 타브 5단',sp:12,top:180,pitch:238,n:5,st:[['g',0],['tab',104]]}
+};
+const CLEF={g:{top:38,gl:'\uE050',line:6,name:'높은음자리표'},g8:{top:31,gl:'\uE052',line:6,name:'테너(8va 아래)'},f:{top:26,gl:'\uE062',line:2,name:'낮은음자리표'},c:{top:32,gl:'\uE05C',line:4,name:'가온음자리표'}};
+const SH=[3,0,4,1,5,2,6],FL=[6,2,5,1,4,0,3],SEMI=[0,2,4,5,7,9,11];
+const keyAlt=(k,l)=>k>0?(SH.slice(0,k).includes(l)?1:0):k<0?(FL.slice(0,-k).includes(l)?-1:0):0;
+const mod=(a,n)=>((a%n)+n)%n;
+let uid=0;const nid=()=>'i'+Date.now().toString(36)+(uid++).toString(36);
+const dur=i=>4/i.d*(i.dot?1.5:1);
+
+function staves(doc){const t=TPL[doc.tpl]||TPL.lead,out=[];
+ for(let s=0;s<t.n;s++)t.st.forEach(([c,dy],k)=>out.push({i:out.length,sys:s,k,top:t.top+s*t.pitch+dy,clef:(c==='tab')?'tab':(t.st.length===1&&doc.clef?doc.clef:c),lines:c==='tab'?6:5}));
+ return out}
+const spOf=doc=>doc.sp||(TPL[doc.tpl]||TPL.lead).sp;
+function preset(doc,p){if(doc.tpl!=='bars')return doc;const t=TPL.bars;for(let s=0;s<t.n;s++){const a=startX(doc,p,s)-10;for(let i=1;i<=4;i++)doc.items.push({id:nid(),t:'b',p,s,x:i===4?X1:a+(X1-a)*i/4,k:'|'})}return doc}
+function startX(doc,p,sys){const sp=spOf(doc);return X0+sp*(3.6+Math.abs(doc.key)*1+(Math.abs(doc.key)?.4:0)+(p===0&&sys===0&&doc.time?2.4:0)+.9)}
+const diaOf=(clef,pos)=>CLEF[clef].top-pos;
+
+/* ---------- 그리기 ---------- */
+function stemDir(it){const a=it.ps.map(p=>p.pos),hi=Math.min(...a),lo=Math.max(...a);return (4-hi)>=(lo-4)?-1:1} // 1=위, -1=아래
+function geom(doc,p){ // 음표별 기둥 끝 좌표 계산(보 포함)
+ const sp=spOf(doc),S=staves(doc),g={},grp={};
+ for(const it of doc.items){if(it.p!==p||it.t!=='n'||it.d<2)continue;const st=S[it.s];if(!st)continue;
+  const ys=it.ps.map(q=>st.top+q.pos*sp/2),hi=Math.min(...ys),lo=Math.max(...ys);
+  g[it.id]={hi,lo,dir:stemDir(it)};if(it.bm&&it.d>=8)(grp[it.bm]=grp[it.bm]||[]).push(it)}
+ const set=(it,dir)=>{const q=g[it.id];q.dir=dir;q.x=dir>0?it.x+1.18*sp-.06*sp:it.x+.06*sp;q.y0=dir>0?q.lo-.17*sp:q.hi+.17*sp;const mid=S[it.s].top+2*sp;
+  q.y1=dir>0?Math.min(q.hi-3.5*sp,mid):Math.max(q.lo+3.5*sp,mid)};
+ for(const it of doc.items)if(g[it.id])set(it,g[it.id].dir);
+ const beams=[];
+ for(const k in grp){const a=grp[k].sort((x,y)=>x.x-y.x);if(a.length<2)continue;
+  const mid=S[a[0].s].top+2*sp;let up=0;a.forEach(it=>{const q=g[it.id];up+=(q.hi+q.lo)/2-mid});const dir=up>0?1:-1;
+  a.forEach(it=>set(it,dir));const q0=g[a[0].id],qn=g[a[a.length-1].id];
+  let sl=(qn.y1-q0.y1)/(qn.x-q0.x||1);sl=Math.max(-.18,Math.min(.18,sl));let b=q0.y1;
+  a.forEach(it=>{const q=g[it.id],need=dir>0?q.hi-2.9*sp:q.lo+2.9*sp,y=b+sl*(q.x-q0.x);if(dir>0&&y>need)b-=y-need;if(dir<0&&y<need)b+=need-y});
+  a.forEach(it=>{const q=g[it.id];q.y1=b+sl*(q.x-q0.x);q.beamed=1});beams.push({a,dir,b,sl,x0:q0.x})}
+ return {g,beams,S}}
+
+function draw(ctx,doc,p,o={}){
+ const ink=o.ink||'#111',sp=spOf(doc),{g,beams,S}=geom(doc,p);
+ ctx.save();ctx.fillStyle=ink;ctx.strokeStyle=ink;ctx.textBaseline='alphabetic';ctx.textAlign='left';
+ const F='"Pretendard",sans-serif';
+ const gl=(c,x,y,k=1)=>{ctx.font=`${4*sp*k}px Bravura`;ctx.fillText(c,x,y)};
+ const ln=(x0,y0,x1,y1,w)=>{ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke()};
+ if(p===0){ctx.textAlign='center';ctx.font=`800 34px ${F}`;ctx.fillText(doc.title||'',500,82,820);if(doc.sub){ctx.textAlign='right';ctx.font=`500 17px ${F}`;ctx.fillText(doc.sub,X1,122,500)}
+  ctx.textAlign='left';if(doc.bpm){gl('\uE0A4',X0,122,.62);ln(X0+8.4,121,X0+8.4,99,1.2);ctx.font=`600 17px ${F}`;ctx.fillText('= '+doc.bpm,X0+16,124)}}
+ const t=TPL[doc.tpl],ns=t.st.length;
+ for(const s of S){
+  for(let i=0;i<s.lines;i++)ln(X0,s.top+i*sp,X1,s.top+i*sp,sp*.11);
+  if(s.clef==='tab'){ctx.font=`800 ${sp*1.7}px ${F}`;['T','A','B'].forEach((c,i)=>ctx.fillText(c,X0+sp*.7,s.top+sp*(1.3+i*1.6)))}
+  else{const c=CLEF[s.clef];gl(c.gl,X0+sp*.5,s.top+c.line*sp/2);
+   const n=Math.abs(doc.key),L=doc.key>0?[0,3,-1,2,5,1,4]:[4,1,5,2,6,3,7],off={g:0,g8:0,f:2,c:1}[s.clef];
+   for(let i=0;i<n;i++)gl(doc.key>0?'\uE262':'\uE260',X0+sp*(3.6+i),s.top+(L[i]+off)*sp/2);
+   if(p===0&&s.sys===0&&doc.time){const x=X0+sp*(3.9+n);const num=(v,y)=>{const str=String(v).split('').map(d=>String.fromCharCode(0xE080+ +d)).join('');ctx.font=`${4*sp}px Bravura`;ctx.textAlign='center';ctx.fillText(str,x+sp*.9,y);ctx.textAlign='left'};num(doc.time[0],s.top+sp);num(doc.time[1],s.top+3*sp)}}
+  if(ns>1&&s.k===0){const e=S[s.i+ns-1],bot=e.top+(e.lines-1)*sp;ln(X0,s.top,X0,bot,sp*.16);
+   if(doc.tpl==='grand'){const y0=s.top,y1=bot,m=(y0+y1)/2,x=X0-5;ctx.beginPath();ctx.moveTo(x,y0);ctx.bezierCurveTo(x-20,y0+30,x+6,m-30,x-14,m);ctx.bezierCurveTo(x+6,m+30,x-20,y1-30,x,y1);ctx.bezierCurveTo(x-13,y1-30,x+12,m+34,x-14,m);ctx.bezierCurveTo(x+12,m-34,x-13,y0+30,x,y0);ctx.fill()}
+   else{ln(X0-7,s.top-3,X0-7,bot+3,sp*.45)}}
+ }
+ for(const it of doc.items){if(it.p!==p)continue;const s=S[it.s];if(!s)continue;
+  const col=o.sel===it.id?(o.selColor||'#6a45ff'):ink;ctx.fillStyle=col;ctx.strokeStyle=col;
+  if(it.t==='b'){const a=S[s.i-s.k],e=S[s.i-s.k+ns-1],y0=a.top,y1=e.top+(e.lines-1)*sp,x=it.x;
+   if(it.k==='||'){ln(x-sp*.55,y0,x-sp*.55,y1,sp*.14);ln(x,y0,x,y1,sp*.14)}
+   else if(it.k==='|]'||it.k===':|'){ln(x-sp*.8,y0,x-sp*.8,y1,sp*.14);ln(x,y0,x,y1,sp*.5)}
+   else if(it.k==='|:'){ln(x,y0,x,y1,sp*.5);ln(x+sp*.8,y0,x+sp*.8,y1,sp*.14)}
+   else ln(x,y0,x,y1,sp*.14);
+   if(it.k===':|'||it.k==='|:'){const dx=it.k===':|'?-1.5:1.5;for(let j=0;j<ns;j++){const q=S[s.i-s.k+j];for(const l of[1.5,2.5]){ctx.beginPath();ctx.arc(x+dx*sp,q.top+l*sp,sp*.2,0,7);ctx.fill()}}}}
+  else if(it.t==='r'){const c={1:'\uE4E3',2:'\uE4E4',4:'\uE4E5',8:'\uE4E6',16:'\uE4E7'}[it.d];gl(c,it.x,s.top+(it.d===1?1:2)*sp);if(it.dot){ctx.beginPath();ctx.arc(it.x+sp*1.7,s.top+1.5*sp,sp*.2,0,7);ctx.fill()}}
+  else if(it.t==='n'){const c=it.d===1?'\uE0A2':it.d===2?'\uE0A3':'\uE0A4',w=it.d===1?1.69:1.18;
+   const ps=[...it.ps].sort((a,b)=>b.pos-a.pos);let prev=null,shift=0,ax=0;
+   for(const q of ps){const y=s.top+q.pos*sp/2;shift=(prev!==null&&prev-q.pos===1&&!shift)?1:0;prev=q.pos;const x=it.x+shift*w*sp*.95;gl(c,x,y);
+    for(let l=-2;l>=q.pos;l-=2)ln(it.x-sp*.35,s.top+l*sp/2,it.x+(w+.35)*sp,s.top+l*sp/2,sp*.15);
+    for(let l=10;l<=q.pos;l+=2)ln(it.x-sp*.35,s.top+l*sp/2,it.x+(w+.35)*sp,s.top+l*sp/2,sp*.15);
+    if(q.a){const cc={s:'\uE262',f:'\uE260',n:'\uE261',ss:'\uE263',ff:'\uE264'}[q.a];gl(cc,it.x-sp*(1.25+ax*1.05),y);ax=(ax+1)%2}
+    if(it.dot){ctx.beginPath();ctx.arc(it.x+sp*(w+.55+(shift?w:0)),y-(q.pos%2===0?sp/2:0),sp*.2,0,7);ctx.fill()}}
+   const G=g[it.id];if(G){ln(G.x,G.y0,G.x,G.y1,sp*.12);if(it.d>=8&&!G.beamed)gl({8:['\uE240','\uE241'],16:['\uE242','\uE243']}[it.d][G.dir>0?0:1],G.x-sp*.06,G.y1)}
+   if(it.tie){const nx=doc.items.filter(z=>z.p===p&&z.s===it.s&&z.t==='n'&&z.x>it.x).sort((a,b)=>a.x-b.x)[0];const x1=nx?nx.x:it.x+5*sp;const dn=G?G.dir>0:true;
+    for(const q of(dn?[ps[0]]:[ps[ps.length-1]])){const y=s.top+q.pos*sp/2+(dn?.75:-.75)*sp,h=(dn?1:-1)*sp*.9,xa=it.x+w*sp*.7,xb=x1+w*sp*.3;ctx.beginPath();ctx.moveTo(xa,y);ctx.quadraticCurveTo((xa+xb)/2,y+h*1.25,xb,y);ctx.quadraticCurveTo((xa+xb)/2,y+h*.95,xa,y);ctx.fill()}}}
+  else if(it.t==='c'){ctx.font=`700 ${sp*1.65}px ${F}`;ctx.fillText(it.v,it.x,s.top-sp*2.5)}
+  else if(it.t==='l'){ctx.font=`500 ${sp*1.45}px ${F}`;ctx.textAlign='center';ctx.fillText(it.v,it.x+sp*.6,s.top+sp*((s.lines-1)+3.2+(it.ln||0)*1.7));ctx.textAlign='left'}
+  else if(it.t==='ink'){ctx.lineWidth=sp*.17;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();it.pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));if(it.pts.length===1)ctx.lineTo(it.pts[0][0]+.1,it.pts[0][1]);ctx.stroke()}
+ }
+ ctx.fillStyle=ink;
+ for(const b of beams){const th=sp*.5,lv=(i0,i1,off)=>{const x0=g[b.a[i0].id].x-sp*.06,x1=(typeof i1==='number'&&i1<0?g[b.a[i0].id].x+(-i1)*0:g[b.a[i1].id].x)+sp*.06,y=x=>b.b+b.sl*(x-b.x0)+off*b.dir;ctx.beginPath();ctx.moveTo(x0,y(x0));ctx.lineTo(x1,y(x1));ctx.lineTo(x1,y(x1)+th*b.dir);ctx.lineTo(x0,y(x0)+th*b.dir);ctx.fill()};
+  lv(0,b.a.length-1,0);
+  for(let i=0;i<b.a.length;i++)if(b.a[i].d>=16){if(b.a[i+1]&&b.a[i+1].d>=16)lv(i,i+1,sp*.75);
+   else if(!(b.a[i-1]&&b.a[i-1].d>=16)){const x=g[b.a[i].id].x,d=i?-1:1,x0=Math.min(x,x+d*sp),x1=Math.max(x,x+d*sp),y=z=>b.b+b.sl*(z-b.x0)+sp*.75*b.dir;ctx.beginPath();ctx.moveTo(x0,y(x0));ctx.lineTo(x1,y(x1));ctx.lineTo(x1,y(x1)+th*b.dir);ctx.lineTo(x0,y(x0)+th*b.dir);ctx.fill()}}}
+ ctx.restore()}
+
+/* ---------- 정리(간격 맞춤 · 꼬리 묶기) ---------- */
+const seqOf=(doc,p,s)=>doc.items.filter(i=>i.p===p&&i.s===s&&(i.t==='n'||i.t==='r')).sort((a,b)=>a.x-b.x);
+function sysBars(doc,p,S,sys){return doc.items.filter(i=>i.p===p&&i.t==='b'&&S[i.s]&&S[i.s].sys===sys).sort((a,b)=>a.x-b.x)}
+function autoBeam(doc){const S=staves(doc);const comp=doc.time&&doc.time[1]===8&&doc.time[0]%3===0,beat=comp?1.5:1;
+ for(let p=0;p<doc.pages;p++)for(const s of S){const bars=sysBars(doc,p,S,s.sys),seq=seqOf(doc,p,s.i);let t=0,bi=0,grp=[],gb=null;
+  if(p===0&&s.sys===0&&bars.length&&doc.time){const tot=seq.filter(i=>i.x<bars[0].x).reduce((a,i)=>a+dur(i),0),full=doc.time[0]*4/doc.time[1];if(tot<full)t=full-tot}
+  const flush=()=>{if(grp.length>1){const id=nid();grp.forEach(i=>i.bm=id)}else grp.forEach(i=>delete i.bm);grp=[]};
+  for(const it of seq){while(bars[bi]&&bars[bi].x<it.x){flush();t=0;bi++}
+   const b=Math.floor(t/beat+1e-6);if(it.t==='n'&&it.d>=8){if(gb!==b)flush();gb=b;grp.push(it)}else flush();t+=dur(it)}
+  flush()}}
+function tidy(doc){autoBeam(doc);const sp=spOf(doc),S=staves(doc),nsys=TPL[doc.tpl].n;
+ for(let p=0;p<doc.pages;p++)for(let y=0;y<nsys;y++){
+  const ss=S.filter(s=>s.sys===y),bars=sysBars(doc,p,S,y),cols=new Map(),pos=[];
+  for(const s of ss){let t=0,bi=0;for(const it of seqOf(doc,p,s.i)){while(bars[bi]&&bars[bi].x<it.x){bi++;t=0}const k=bi*1000+t;if(!cols.has(k))cols.set(k,{k,its:[],acc:0});const c=cols.get(k);c.its.push(it);if(it.t==='n'&&it.ps.some(q=>q.a))c.acc=1;t+=dur(it)}}
+  const list=[...cols.values()].sort((a,b)=>a.k-b.k);if(!list.length)continue;
+  let x=0;const plan=[];let bi=0;
+  list.forEach((c,i)=>{const cb=Math.floor(c.k/1000);while(bi<cb){plan.push({bar:bars[bi],x:x+sp*.2});x+=sp*1.5;bi++}
+   if(c.acc)x+=sp*1.1;plan.push({c,x});const n=list[i+1],m=Math.min(...c.its.map(dur)),d=n&&Math.floor(n.k/1000)===cb?n.k-c.k:m;let w=sp*(1.5+2.2*Math.pow(Math.max(.25,d),.62));
+   const ly=doc.items.filter(z=>z.p===p&&z.t==='l'&&S[z.s].sys===y&&c.its.some(q=>Math.abs(q.x-z.x)<sp*1.2));const lw=Math.max(0,...ly.map(z=>[...z.v].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1.35:.78),0)*sp+sp*.6));x+=Math.max(w,lw)});
+  while(bi<bars.length){plan.push({bar:bars[bi],x:x+sp*.2,last:bi===bars.length-1});x+=sp*1.5;bi++}
+  const a=startX(doc,p,y),last=plan[plan.length-1],room=X1-a;let k=1;const wid=last.bar?last.x:x;
+  if(last.bar&&wid>room*.55||wid>room)k=room/wid;
+  const map=[];for(const q of plan){const nx=a+q.x*k;if(q.bar){map.push([q.bar.x,nx]);q.nx=nx}else{map.push([Math.min(...q.c.its.map(i=>i.x)),nx]);q.nx=nx}}
+  map.sort((u,v)=>u[0]-v[0]);
+  const conv=x=>{let b=map[0];for(const m of map)if(Math.abs(m[0]-x)<Math.abs(b[0]-x))b=m;return Math.max(X0,x-b[0]+b[1])};
+  for(const it of doc.items)if(it.p===p&&(it.t==='c'||it.t==='l')&&S[it.s]&&S[it.s].sys===y){it.x=conv(it.x)}
+  for(const q of plan)if(q.bar)q.bar.x=Math.min(X1,q.nx);else q.c.its.forEach(i=>i.x=q.nx)}
+ return doc}
+
+/* ---------- 조옮김 ---------- */
+function transpose(doc,to){const from=doc.key;if(from===to)return doc;const L=k=>mod(k*4,7),M=k=>mod(k*7,12);
+ let ds=L(to)-L(from),dm=M(to)-M(from);while(dm>6){dm-=12;ds-=7}while(dm<-5){dm+=12;ds+=7}
+ if(Math.abs(dm-ds*12/7)>3)ds+=Math.round((dm-ds*12/7)*7/12/7)*7;
+ const S=staves(doc),V={s:1,f:-1,n:0,ss:2,ff:-2},N={'1':'s','-1':'f','0':'n','2':'ss','-2':'ff'};
+ for(const it of doc.items)if(it.t==='n'){const c=S[it.s].clef;if(c==='tab')continue;for(const q of it.ps){const l0=mod(diaOf(c,q.pos),7);let rel=null;if(q.a)rel=V[q.a]-keyAlt(from,l0);q.pos-=ds;if(rel!==null){const a=keyAlt(to,mod(diaOf(c,q.pos),7))+rel;q.a=N[Math.max(-2,Math.min(2,a))]}}}
+ doc.key=to;return {ds,dm}}
+
+/* ---------- 재생용 음 목록 ---------- */
+function events(doc){const S=staves(doc),nsys=TPL[doc.tpl].n,ms=[];
+ for(let p=0;p<doc.pages;p++)for(let y=0;y<nsys;y++){const bars=sysBars(doc,p,S,y),ss=S.filter(s=>s.sys===y&&s.clef!=='tab');
+  const n=bars.length+1,M=Array.from({length:n},()=>({ev:[],len:0,rs:0,re:0}));
+  for(const s of ss){let bi=0,t=0,acc={};for(const it of seqOf(doc,p,s.i)){while(bars[bi]&&bars[bi].x<it.x){bi++;t=0;acc={}}
+   if(it.t==='n'){const mid=it.ps.map(q=>{const d=diaOf(s.clef,q.pos),l=mod(d,7);if(q.a)acc[d]={s:1,f:-1,n:0,ss:2,ff:-2}[q.a];const a=d in acc?acc[d]:keyAlt(doc.key,l);return 12*(Math.floor(d/7)+1)+SEMI[l]+a});M[bi].ev.push({t,d:dur(it),m:mid,id:it.id,p,tie:it.tie})}
+   t+=dur(it);M[bi].len=Math.max(M[bi].len,t)}}
+  bars.forEach((b,i)=>{if(b.k==='|:')M[i+1].rs=1;if(b.k===':|')M[i].re=1});
+  ms.push(...M.filter(m=>m.len||m.rs||m.re))}
+ const ord=[];let rs=0;for(let i=0;i<ms.length;i++){if(ms[i].rs)rs=i;ord.push(ms[i]);if(ms[i].re){for(let j=rs;j<=i;j++)ord.push(ms[j]);rs=i+1}}
+ const out=[];let T=0;for(const m of ord){for(const e of m.ev)out.push({...e,t:T+e.t});T+=m.len}
+ out.sort((a,b)=>a.t-b.t);
+ for(let i=0;i<out.length;i++)if(out[i].tie&&!out[i].dead){let e=out[i],end=e.t+e.d;for(let j=i+1;j<out.length;j++)if(!out[j].dead&&Math.abs(out[j].t-end)<.01&&out[j].m.join()===e.m.join()){e.d+=out[j].d;end+=out[j].d;out[j].dead=1;if(!out[j].tie)break}}
+ return {ev:out.filter(e=>!e.dead),len:T}}
+
+/* ================= 손그림 인식 ================= */
+/* 입력: 획 배열 [[x,y],...] — 이미 sp 단위로 바꾼 좌표(y=0이 맨 윗줄) */
+const hyp=Math.hypot;
+function resample(pts,step=.1){const o=[pts[0].slice()];let acc=0;for(let i=1;i<pts.length;i++){let [x0,y0]=pts[i-1],[x1,y1]=pts[i],d=hyp(x1-x0,y1-y0);while(acc+d>=step){const r=(step-acc)/d;x0+=(x1-x0)*r;y0+=(y1-y0)*r;o.push([x0,y0]);d=hyp(x1-x0,y1-y0);acc=0}acc+=d}
+ const e=pts[pts.length-1],l=o[o.length-1];if(hyp(e[0]-l[0],e[1]-l[1])>.03)o.push(e.slice());return o}
+function smooth(p){if(p.length<5)return p;return p.map((q,i)=>{if(!i||i===p.length-1)return q;return[(p[i-1][0]+q[0]*2+p[i+1][0])/4,(p[i-1][1]+q[1]*2+p[i+1][1])/4]})}
+function box(P){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const[x,y]of P){if(x<a)a=x;if(x>c)c=x;if(y<b)b=y;if(y>d)d=y}return{x0:a,y0:b,x1:c,y1:d,w:c-a,h:d-b,cx:(a+c)/2,cy:(b+d)/2}}
+const plen=P=>{let l=0;for(let i=1;i<P.length;i++)l+=hyp(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);return l};
+function stems(P){ // 거의 세로인 긴 구간들
+ const out=[],n=P.length,k=3;let i=0;
+ while(i<n-1){const sg=Math.sign(P[Math.min(n-1,i+k)][1]-P[i][1]);let j=i;if(!sg){i++;continue}
+  while(j<n-1){const e=Math.min(n-1,j+k),dx=P[e][0]-P[j][0],dy=P[e][1]-P[j][1];if(Math.sign(dy)!==sg||Math.abs(dx)>.5*Math.abs(dy)+.02)break;j++}
+  const b=box(P.slice(i,j+1));if(b.h>=1.7&&b.w<=.32*b.h+.15)out.push({i,j,x:b.cx,y0:b.y0,y1:b.y1,h:b.h,xt:sg>0?P[i][0]:P[j][0],xb:sg>0?P[j][0]:P[i][0]});i=Math.max(j,i+1)}
+ return out}
+function turns(P,ax,amp){let c=0,ext=P[0][ax],dir=0;for(const q of P){const v=q[ax];if(dir>=0&&v>ext)ext=v,dir=dir||(0);if(dir===0){if(Math.abs(v-P[0][ax])>amp){dir=Math.sign(v-P[0][ax]);ext=v}continue}
+  if(dir>0){if(v>ext)ext=v;else if(ext-v>amp){dir=-1;ext=v;c++}}else{if(v<ext)ext=v;else if(v-ext>amp){dir=1;ext=v;c++}}}return c}
+function hole(segs){ // 안쪽 빈 공간 비율 (폴리라인 배열)
+ const all=segs.flat(),b=box(all),R=8,W=Math.ceil((b.w+.8)*R),H=Math.ceil((b.h+.8)*R);if(W>90||H>90||W<3||H<3)return 0;const g=new Uint8Array(W*H);
+ const dot=(x,y)=>{const cx=(x-b.x0+.4)*R,cy=(y-b.y0+.4)*R;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){if(i&&j)continue;const X=Math.round(cx+i),Y=Math.round(cy+j);if(X>=0&&Y>=0&&X<W&&Y<H)g[Y*W+X]=1}};
+ const line=(p,q)=>{const d=Math.ceil(hyp(q[0]-p[0],q[1]-p[1])*R)+1;for(let i=0;i<=d;i++)dot(p[0]+(q[0]-p[0])*i/d,p[1]+(q[1]-p[1])*i/d)};
+ for(const s of segs){for(let i=1;i<s.length;i++)line(s[i-1],s[i]);const a=s[0],e=s[s.length-1];if(plen(s)>1.2&&hyp(a[0]-e[0],a[1]-e[1])<.95)line(a,e)}
+ const q=[0];g[0]=2;while(q.length){const c=q.pop(),x=c%W,y=(c/W)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const k=Y*W+X;if(!g[k]){g[k]=2;q.push(k)}}}
+ let h=0,k=0;for(const v of g){if(v===0)h++;else if(v===1)k++}return h/(h+k||1)}
+function headInfo(segs){const all=segs.flat();if(all.length<2)return null;const b=box(all),L=segs.reduce((a,s)=>a+plen(s),0),per=Math.PI*(b.w+b.h)/2||.1,hr=hole(segs);
+ const open=(hr>.2&&L/per<1.75||hr>.12&&L/per<1.35)&&Math.max(b.w,b.h)>.55;return{b,L,dens:L/per,hr,open}}
+const minDist=(A,B)=>{let m=1e9;for(let i=0;i<A.length;i+=2)for(let j=0;j<B.length;j+=2){const d=hyp(A[i][0]-B[j][0],A[i][1]-B[j][1]);if(d<m)m=d}return m};
+const toPos=y=>Math.round(y*2);
+
+function feats(raw){const P=smooth(resample(raw)),b=box(P),L=plen(P);const f={P,b,L,st:stems(P)};
+ const ch=hyp(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1]);f.V=b.h>=.9&&b.w<=.38*b.h+.12&&L<=1.35*b.h+.1&&L<=1.2*ch+.05;f.H=b.w>=.55&&b.h<=.55*b.w+.08&&L<=1.35*b.w+.1;f.tap=Math.max(b.w,b.h)<.42;return f}
+
+function classify(G){ // G: feats 배열 → 후보 목록(점수순)
+ const C=[],n=G.length,B=box(G.flatMap(f=>f.P));const add=(sc,o)=>C.push({sc,...o});
+ const f=G[0];
+ if(n===1){
+  const b=f.b,noStem=!f.st.length,gap=hyp(f.P[0][0]-f.P[f.P.length-1][0],f.P[0][1]-f.P[f.P.length-1][1]);
+  const tx=turns(f.P,0,.22),ty=turns(f.P,1,.25);
+  if(f.tap){add(.88,{t:'n',d:4,pos:toPos(b.cy),x:b.cx,tap:1})}
+  else if(tx>=5&&b.w>2.3)add(.95,{t:'erase',b});
+  else{
+   const hi=headInfo([f.P]);
+   if(noStem&&b.w>=.35&&b.w<=2.7&&b.h>=.3&&b.h<=2&&b.h<b.w*1.7+.2){
+    const closed=gap<.55*Math.max(b.w,b.h)+.15||hi.dens>1.5;
+    if(closed){if(hi.open)add(.9,{t:'n',d:1,pos:toPos(b.cy),x:b.cx});
+     else if(hi.dens>1.05){const flat=b.w/b.h>2.05&&b.w>1.15&&b.cy>.95&&b.cy<2.1&&hi.dens>1.7;add(flat?.6:.88,{t:'n',d:4,pos:toPos(b.cy),x:b.cx});if(flat)add(.86,{t:'r',d:b.cy<1.5?1:2,x:b.cx})}}}
+   if(b.h>=1.5&&b.h<=4.4&&b.w>=.35&&b.w<=2.3&&tx>=2&&tx<=4&&ty<=1&&f.L<b.h*2.4)add(.88,{t:'r',d:4,x:b.cx});
+   if(b.h>=1&&b.h<=3.2&&b.w>=.4&&b.w<=2.2&&tx>=1&&tx<=2&&ty<=1){ // 7 모양
+    const P=f.P;let k=0;P.forEach((q,i)=>{if(q[0]>P[k][0])k=i});const top=(P[k][1]-b.y0)/b.h,e=P[P.length-1];
+    if(k>2&&top<.45&&e[1]>b.y0+b.h*.85&&P[k][0]-e[0]>.2&&P[k][0]-P[0][0]>.25&&(P[0][1]-b.y0)/b.h<.4)add(tx===1?.9:.8,{t:'r',d:8,x:b.cx})}
+   if(f.V&&b.h>=2.7&&b.y0<1.1&&b.y1>2.9)add(.93,{t:'b',k:'|',x:b.cx});
+   if(f.V&&b.h>=1.6)add(.45,{t:'b',k:'|',x:b.cx});
+   if(f.H||(b.w>1.3&&b.h<.6*b.w&&f.L<1.6*b.w))add(.5,{t:'arc',b,P:f.P});
+  }}
+ const Vs=G.filter(g=>g.V),Hs=G.filter(g=>g.H&&!g.V),taps=G.filter(g=>g.tap);
+ // 샤프 · 내추럴
+ if((n===4||n===3)&&Vs.length===2&&Hs.length===n-2&&B.w<=2.6&&B.h<=4.6){const dx=Math.abs(Vs[0].b.cx-Vs[1].b.cx),vy0=Math.max(Vs[0].b.y0,Vs[1].b.y0),vy1=Math.min(Vs[0].b.y1,Vs[1].b.y1);
+  if(dx>.15&&dx<1.6&&Hs.every(h=>h.b.cy>vy0-.35&&h.b.cy<vy1+.35&&h.b.x0<Math.min(Vs[0].b.cx,Vs[1].b.cx)+.35&&h.b.x1>Math.max(Vs[0].b.cx,Vs[1].b.cx)-.35)){const cr=Hs.every(h=>Vs.every(v=>h.b.cy>v.b.y0+.12&&h.b.cy<v.b.y1-.12));add(n===4?(cr?.97:.7):.6,{t:'a',a:'s',pos:toPos(B.cy),x:B.cx})}}
+ if(n===2&&B.w<=2.3&&B.h>=1.3&&B.h<=4.6&&!f.V&&!G[1].V&&!f.H&&!G[1].H){const L1=f,L2=G[1],bend=s=>{const P=s.P,m=P[P.length>>1];return s.b.w>.35&&s.b.h>.7&&s.L>.8*(s.b.w+s.b.h)};
+  const a=L1.b.cx<L2.b.cx?L1:L2,z=a===L1?L2:L1;if(bend(L1)&&bend(L2)&&a.b.y0<z.b.y0+.25&&z.b.y1>a.b.y1-.25&&hole([L1.P,L2.P])>.02)add(.86,{t:'a',a:'n',pos:toPos((a.b.y1+z.b.y0)/2),x:B.cx})}
+ // 겹세로줄 · 도돌이표
+ if(n>=2&&n<=4&&Vs.length===2&&Vs.length+taps.length===n&&Vs.every(v=>v.b.h>=2.6&&v.b.y0<1.2&&v.b.y1>2.8)&&Math.abs(Vs[0].b.cx-Vs[1].b.cx)<1.5){
+  if(n===2)add(.96,{t:'b',k:'||',x:Math.max(Vs[0].b.cx,Vs[1].b.cx)});else{const l=taps[0].b.cx<Math.min(Vs[0].b.cx,Vs[1].b.cx);add(.97,{t:'b',k:l?':|':'|:',x:l?Math.max(Vs[0].b.cx,Vs[1].b.cx):Math.min(Vs[0].b.cx,Vs[1].b.cx)})}}
+ // 기둥 있는 음표
+ const ST=[];G.forEach((g,gi)=>g.st.forEach(s=>ST.push({...s,g,gi})));
+ const segsNot=(pred)=>{const o=[];G.forEach((g,gi)=>{let cur=[];g.P.forEach((q,i)=>{if(pred(q,i,gi))cur.push(q);else{if(cur.length>1)o.push(cur);cur=[]}});if(cur.length>1||(cur.length===1&&g.P.length<=2))o.push(cur)});return o};
+ const offStem=(i,gi)=>!ST.some(s=>s.gi===gi&&i>s.i+1&&i<s.j-1);
+ const headAt=(s,end,skip,lim)=>{const ye=end==='b'?s.y1:s.y0,xe=end==='b'?s.xb:s.xt,yo=end==='b'?s.y0:s.y1;skip=new Set(skip||[]);G.forEach((g,gi)=>{if(!g.st.length&&Math.min(Math.abs(g.b.y0-yo),Math.abs(g.b.y1-yo),Math.abs(g.b.cy-yo))<Math.min(1.5,s.h*.45)&&Math.abs(g.b.cy-yo)<Math.abs(g.b.cy-ye)+.6&&g.b.x1>s.x+.35)skip.add(gi)});
+  const segs=segsNot((q,i,gi)=>!(skip&&skip.has(gi))&&offStem(i,gi)&&Math.abs(q[1]-ye)<1.25&&(lim?q[0]-xe>lim[0]&&q[0]-xe<lim[1]:Math.abs(q[0]-xe)<2.3));if(!segs.length)return null;const h=headInfo(segs);if(!h)return null;const b=h.b;
+  const ok=b.w>=.35&&b.w<=2.7&&b.h>=.28&&b.h<=2&&h.L>=.9&&(h.open||h.dens>.95);return{...h,ok,side:b.cx-xe}};
+ if(ST.length===1&&n<=5){const s=ST[0];
+  const hb=headAt(s,'b'),ht=headAt(s,'t');
+  const val=(h,end)=>!h||!h.ok?0:(.5+Math.min(.25,(h.dens-.9)*.3)+(h.open?.2:.1)+((end==='b'?h.side<.15:h.side>-.15)?.2:0));
+  const vb=val(hb,'b'),vt=val(ht,'t');
+  if(Math.max(vb,vt)>0){const end=vb>=vt?'b':'t',h=end==='b'?hb:ht,oy=end==='b'?s.y0:s.y1;
+   let fl=0;const segs=segsNot((q,i,gi)=>offStem(i,gi)&&!(q[0]>=h.b.x0-.12&&q[0]<=h.b.x1+.12&&q[1]>=h.b.y0-.12&&q[1]<=h.b.y1+.12)&&Math.abs(q[1]-oy)<Math.max(1.4,s.h*.72));
+   for(const g of segs)if(plen(g)>.45&&box(g).x1-s.x>.3)fl++;
+   const len=s.h;let sc=.9;
+   let stray=0;for(const g of segsNot((q,i,gi)=>offStem(i,gi)&&!(q[0]>=h.b.x0-.25&&q[0]<=h.b.x1+.25&&q[1]>=h.b.y0-.25&&q[1]<=h.b.y1+.25)))if(!(box(g).x1-s.x>.3&&box(g).x0>s.x-.45&&box(g).w<2.4))stray+=plen(g);if(stray>.6)sc-=.6;if(len<2.1)sc-=.1;if(h.b.h>1.7)sc-=.1;
+   
+   const d=fl?(fl>=2?16:8):h.open?2:4;add(sc,{t:'n',d,pos:toPos(h.b.cy),x:h.b.cx,stem:end==='b'?1:-1})}}
+ // 플랫: 기둥 오른쪽 아래에 배
+ if(n<=2&&ST.length===1&&B.h>=1.3&&B.h<=4.4&&B.w>=.4&&B.w<=2){const s=ST[0],rest=segsNot((q,i,gi)=>offStem(i,gi)).filter(g=>plen(g)>.4),b=rest.length&&box(rest.flat());
+  if(b&&b.x0>s.x-.4&&b.x1-s.x>.3&&b.cy>s.y0+s.h*.5&&b.h<=s.h*.75&&b.h>.45){const L=rest.reduce((a,g)=>a+plen(g),0),hr=hole([...G.map(g=>g.P)]);if(L<2.1*(b.w+b.h)&&hr>.06)add(.97,{t:'a',a:'f',pos:toPos(b.cy),x:B.cx})}}
+ // 보로 묶인 음표들
+ if(ST.length>=2&&n<=14){const xs=ST.slice().sort((a,b)=>a.x-b.x);let sep=true;for(let i=1;i<xs.length;i++)if(xs[i].x-xs[i-1].x<.85)sep=false;
+  if(sep){const span=xs[xs.length-1].x-xs[0].x,bs=new Set();let nb=0;const cand=[];
+   G.forEach((g,gi)=>{if(!g.st.length&&g.b.w>=.45*(span/(xs.length-1))&&g.b.h<=.6*g.b.w+.15&&g.L<1.5*g.b.w&&g.b.w>.8){cand.push({g,gi})}});
+   // 한 획으로 ㄷ자처럼 이은 경우
+   let join=0;G.forEach(g=>{if(g.st.length>=2)join+=g.st.length-1});
+   for(const end of['b','t']){const full=cand.filter(c=>{const near=xs.map(s=>Math.abs((end==='b'?s.y0:s.y1)-c.g.b.cy));return Math.min(...near)<1.7});
+    const skip=new Set(full.map(c=>c.gi));const tryH=L=>xs.map(s=>headAt(s,end,skip,L));let hs=tryH(end==='b'?[-1.9,.4]:[-.4,1.9]);if(!hs.every(h=>h&&h.ok))hs=tryH(end==='b'?[-.4,1.9]:[-1.9,.4]);if(!hs.every(h=>h&&h.ok))continue;if(!full.length&&!join)continue;
+    const cov=(a,b)=>full.filter(c=>c.g.b.x0<a+.6&&c.g.b.x1>b-.6).length+(join?1:0);
+    const lv=xs.map((s,i)=>Math.max(i?cov(xs[i-1].x,s.x):0,i<xs.length-1?cov(s.x,xs[i+1].x):0));if(lv.some(v=>v<1))continue;
+    add(.96,{t:'beam',x:hs[0].b.cx,notes:hs.map((h,i)=>({d:lv[i]>=2?16:8,pos:toPos(h.b.cy),x:h.b.cx}))});break}}}
+ return C.sort((a,b)=>b.sc-a.sc)}
+
+function recognize(raw){ // → {syms:[{...,idx:[획번호]}], left:[획번호]}
+ const F=raw.map(feats),n=F.length;if(!n)return{syms:[],left:[]};
+ const D=Array.from({length:n},()=>[]);for(let i=0;i<n;i++)for(let j=0;j<i;j++)D[i][j]=D[j][i]=minDist(F[i].P,F[j].P);
+ // 가까운 획끼리 묶기
+ const par=F.map((_,i)=>i),find=i=>par[i]===i?i:(par[i]=find(par[i]));for(let i=0;i<n;i++)for(let j=0;j<i;j++)if(D[i][j]<.75)par[find(i)]=find(j);
+ // 도돌이표 점은 조금 더 멀어도 세로줄에 붙임
+ const cl={};for(let i=0;i<n;i++)(cl[find(i)]=cl[find(i)]||[]).push(i);
+ const syms=[],left=[];
+ for(const k in cl){const ids=cl[k],m=ids.length,best=Array(m+1).fill(null);best[0]={c:0,s:[]};
+  for(let e=1;e<=m;e++)for(let a=Math.max(0,e-14);a<e;a++){if(!best[a])continue;const g=ids.slice(a,e);
+   if(g.length>1){const seen=new Set([g[0]]);let ch=true;while(ch){ch=false;for(const i of g)if(!seen.has(i)&&g.some(j=>seen.has(j)&&D[i][j]<.95)){seen.add(i);ch=true}}if(seen.size<g.length)continue}
+   const c=classify(g.map(i=>F[i])),top=c[0],cost=best[a].c+(top?(1-top.sc)*1.6+.34:.9*g.length+.5);
+   if(!best[e]||cost<best[e].c)best[e]={c:cost,s:[...best[a].s,{top,alts:c.slice(1),idx:g}]}}
+  for(const q of best[m].s)if(q.top)syms.push({...q.top,alts:q.alts,idx:q.idx});else left.push(...q.idx)}
+ syms.sort((a,b)=>a.x-b.x||0);return{syms,left}}
+
+/* 인식 결과를 악보에 적용. strokes는 페이지 좌표. 돌려주는 값: 새로 생긴 것·남은 획 */
+function apply(doc,p,strokes){const sp=spOf(doc),S=staves(doc);const by={};
+ strokes.forEach((s,i)=>{const b=box(s);let m=null,md=1e9;for(const st of S){const c=st.top+(st.lines-1)*sp/2,d=Math.abs(b.cy-c);if(d<md){md=d;m=st}}(by[m.i]=by[m.i]||[]).push(i)});
+ const made=[],left=[];let changed=0;
+ for(const k in by){const st=S[k],ids=by[k];if(st.clef==='tab'){left.push(...ids.map(i=>strokes[i]));continue}
+  const U=ids.map(i=>strokes[i].map(([x,y])=>[x/sp,(y-st.top)/sp]));const r=recognize(U);
+  r.left.forEach(i=>left.push(strokes[ids[i]]));
+  const here=()=>doc.items.filter(i=>i.p===p&&i.s===st.i);const notes=()=>here().filter(i=>i.t==='n');
+  const w=.59;const nx=i=>i.x/sp+w; // 머리 중심
+  const okPos=v=>Math.max(-9,Math.min(17,v));
+  const order=r.syms.slice().sort((a,b)=>(a.t==='a'||a.t==='arc'?1:0)-(b.t==='a'||b.t==='arc'?1:0)||a.x-b.x);
+  for(const q of order){const fail=()=>q.idx.forEach(i=>left.push(strokes[ids[i]]));
+   if(q.t==='erase'){const hit=here().filter(i=>{const x=i.t==='n'||i.t==='r'?nx(i):i.x/sp;if(x<q.b.x0-.3||x>q.b.x1+.3)return false;if(i.t==='n')return i.ps.some(z=>z.pos/2>q.b.y0-1.5&&z.pos/2<q.b.y1+1.5);return i.t!=='l'&&i.t!=='c'});
+    if(hit.length){doc.items=doc.items.filter(i=>!hit.includes(i));changed++}else fail();continue}
+   if(q.t==='arc'){const b=q.b,on=notes().filter(i=>nx(i)>b.x0-.8&&nx(i)<b.x1+.8).sort((a,c)=>a.x-c.x);
+    if(on.length>=2){const a=on[0],z=on[on.length-1],ya=a.ps[0].pos/2,yz=z.ps[0].pos/2,near=Math.min(Math.abs(b.cy-ya),Math.abs(b.cy-yz));
+     if(on.length===2&&a.ps[0].pos===z.ps[0].pos&&near<2){a.tie=1;changed++;made.push({it:a});continue}
+     if(near>=1.8&&on.every(i=>i.d>=4)){const id=nid(),bm=on.every(i=>i.bm&&i.bm===on[0].bm);on.forEach(i=>{i.d=i.d===4?8:bm?16:i.d;i.bm=bm?i.bm:id});changed++;made.push({it:a});continue}}
+    fail();continue}
+   if(q.t==='b'){const c=U[q.idx[0]],b=box(c);const hs=notes().find(i=>i.d===1&&Math.abs(nx(i)-b.cx)<1.5&&i.ps.some(z=>Math.min(Math.abs(z.pos/2-b.y0),Math.abs(z.pos/2-b.y1))<.9));
+    if(hs&&q.k==='|'&&q.idx.length===1){hs.d=2;changed++;made.push({it:hs});continue}
+    if(q.sc<.6){const h2=notes().find(i=>Math.abs(nx(i)-b.cx)<1.3);if(h2){changed++;continue}fail();continue}
+    const it={id:nid(),t:'b',p,s:st.i-st.k,x:Math.min(X1,q.x*sp),k:q.k};if(X1-it.x<sp*1.2)it.x=X1;doc.items.push(it);made.push({it});changed++;continue}
+   if(q.t==='a'){const c=notes().filter(i=>nx(i)>q.x-.2&&nx(i)-q.x<5).sort((a,b)=>a.x-b.x)[0];
+    if(c){const z=c.ps.slice().sort((u,v)=>Math.abs(u.pos-q.pos)-Math.abs(v.pos-q.pos))[0];if(Math.abs(z.pos-q.pos)<=3){z.a=q.a;changed++;made.push({it:c});continue}}
+    (doc._acc=doc._acc||[]).push({p,s:st.i,x:q.x,pos:q.pos,a:q.a,st:q.idx.map(i=>strokes[ids[i]])});continue}
+   if(q.t==='r'){const it={id:nid(),t:'r',p,s:st.i,x:(q.x-.55)*sp,d:q.d};doc.items.push(it);made.push({it,alts:q.alts});changed++;continue}
+   const put=(d,pos,x,extra)=>{pos=okPos(pos);const same=notes().find(i=>Math.abs(nx(i)-x)<.8);
+     if(same&&!extra){if(!same.ps.some(z=>z.pos===pos))same.ps.push({pos});made.push({it:same});changed++;return same}
+     const it={id:nid(),t:'n',p,s:st.i,x:(x-w)*sp,d,ps:[{pos}],...(extra||{})};
+     const ac=(doc._acc||[]).filter(a=>a.p===p&&a.s===st.i&&x>a.x-.2&&x-a.x<5&&Math.abs(a.pos-pos)<=3).pop();if(ac){it.ps[0].a=ac.a;doc._acc=doc._acc.filter(a=>a!==ac)}
+     doc.items.push(it);made.push({it,alts:q.alts});changed++;return it};
+   if(q.t==='beam'){const id=nid();q.notes.forEach(z=>put(z.d,z.pos,z.x,{bm:id}));continue}
+   if(q.t==='n'){if(q.tap){const l=here().filter(i=>(i.t==='n'||i.t==='r')&&q.x-nx(i)>.7&&q.x-nx(i)<2.4).sort((a,b)=>b.x-a.x)[0];
+      if(l&&(l.t==='r'||l.ps.some(z=>Math.abs(z.pos-q.pos)<=2))){l.dot=1;changed++;made.push({it:l});continue}}
+     put(q.d,q.pos,q.x)}}}
+ return{made,left,changed}}
+
+root.NT={preset,PW,PH,X0,X1,TPL,CLEF,staves,spOf,startX,draw,geom,tidy,autoBeam,transpose,events,recognize,apply,nid,dur,box,keyAlt,diaOf,mod};
+})(typeof window!=='undefined'?window:globalThis);
