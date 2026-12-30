@@ -108,6 +108,7 @@ function miniDown(e,ev,n,pt,L,save){
 /* ---- 필기 고르기: 옮기기 · 크기 ---- */
 function boxOf(o){
  if(o.t==='m')return[o.x,o.y,o.w,miniH(o)];
+ if(o.b){const w=Math.max(bxW(o.v),.55)*o.s+o.s*.5;return[o.x-w/2,o.y-o.s*.96,w,o.s*1.28]}
  if(o.p){let a=9,b=9,c=-9,d=-9;for(let i=0;i<o.p.length;i+=3){a=Math.min(a,o.p[i]);c=Math.max(c,o.p[i]);b=Math.min(b,o.p[i+1]);d=Math.max(d,o.p[i+1])}return[a,b,c-a,d-b]}
  const w=[...String(o.v)].reduce((a,c)=>a+(c>'\u2e80'?.95:.6),0)*o.s;return[o.t==='s'?o.x-w/2:o.x,o.y-o.s,w,o.s*1.3]}
 function selBox(c,w,o){const[x,y,a,b]=boxOf(o),m=.008;c.save();c.strokeStyle='#6338f0';c.lineWidth=Math.max(2,w/500);c.setLineDash([w/90,w/140]);c.strokeRect((x-m)*w,(y-m)*w,(a+2*m)*w,(b+2*m)*w);c.restore()}
@@ -122,7 +123,7 @@ function inkAct(a){
  else if(a==='dup'){const c=clone(o),v=.03;if(c.p)c.p=c.p.map((q,i)=>i%3<2?q+v:q);else{c.x+=v;c.y+=v}P.push(c);inkSel({...s,o:c})}
  else if(a==='b')miniBars(o,{1:2,2:3,3:4,4:1}[o.bars]||2);
  else if(a==='c'){o.doc.clef=o.doc.clef==='f'?'g':'f';inkSel(s)}
- else{const k=a==='+'?1.15:1/1.15,[x,y,w,h]=boxOf(o);if(o.p)o.p=o.p.map((q,i)=>i%3===0?x+w/2+(q-x-w/2)*k:i%3===1?y+h/2+(q-y-h/2)*k:q);else if(o.t==='m')o.w=clamp(o.w*k,.2,.98);else o.s=clamp(o.s*k,.012,.25)}
+ else{const k=a==='+'?1.15:1/1.15,[x,y,w,h]=boxOf(o);if(o.p)o.p=o.p.map((q,i)=>i%3===0?x+w/2+(q-x-w/2)*k:i%3===1?y+h/2+(q-y-h/2)*k:q);else if(o.t==='m')o.w=clamp(o.w*k,.2,.98);else{o.s=clamp(o.s*k,.012,.25);if(o.b)SET.pen.ss=o.s,saveSet()}}
  DB.put('notes',s.n);drawNotes(s.e)}
 function selDown(e,ev,n,pt,L,save){
  const[x,y]=pt(ev),m=.014,o=[...L()].reverse().find(o=>{const[a,b,w,h]=boxOf(o);if(x<a-m||x>a+w+m||y<b-m||y>b+h+m)return false;if(!o.p)return true;for(let i=0;i<o.p.length;i+=3)if(Math.hypot(o.p[i]-x,o.p[i+1]-y)<.02+o.w/2000)return true;return false});
