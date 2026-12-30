@@ -47,9 +47,9 @@ async function mergeNew(list,title,into){
 
 /* 쪽 재배열 창 */
 function arrange(sc,start){
- let L=(start||listOf(sc)).map(x=>({...x})),sel=0,busy=false;const can=sc&&(sc.kind==='pdf'||sc.kind==='img'),cache={};
- const m=modal('쪽 순서 · 합치기',`<label class="f">이름<input id="arT" value="${esc(sc?sc.title:'')}" placeholder="예: 정기예배 콘티"></label><p class="hint">쪽을 끌어서 옮기거나, 눌러서 고른 뒤 아래 버튼을 쓰세요. 필기도 함께 옮겨져요.</p><div id="arG"></div><button class="btn" id="arA" style="width:100%;margin-top:14px">${I('plus')}다른 악보의 쪽 더하기</button>`,
-  {cls:'lg',foot:`<div class="arz"><button class="ib" data-z="-1" aria-label="앞으로">${I('arrow-left')}</button><button class="ib" data-z="1" aria-label="뒤로">${I('arrow-right')}</button><button class="ib" data-z="d" aria-label="한 번 더 넣기">${I('copy')}</button><button class="ib" data-z="x" aria-label="빼기">${I('trash')}</button></div>${can?'<button class="btn" id="arO">덮어쓰기</button>':''}<button class="btn pri" id="arN">새 악보로 저장</button>`});
+ let L=(start||listOf(sc)).map(x=>({...x})),sel=0,busy=false;const own=()=>L.every(q=>q.s===sc.id)&&(sc.kind==='staff'||sc.kind==='paper'),cache={};
+ const m=modal('악보 순서 변경 및 추가',`<label class="f">이름<input id="arT" value="${esc(sc?sc.title:'')}" placeholder="예: 정기예배 콘티"></label><p class="hint">쪽을 끌어서 옮기거나, 눌러서 고른 뒤 아래 버튼을 쓰세요. 필기도 함께 옮겨져요.</p><button class="btn" id="arA" style="width:100%;margin:0 0 14px">${I('plus')}다른 악보 추가</button><div id="arG"></div>`,
+  {cls:'lg',foot:`<div class="arz"><button class="ib" data-z="-1" aria-label="앞으로">${I('arrow-left')}</button><button class="ib" data-z="1" aria-label="뒤로">${I('arrow-right')}</button><button class="ib" data-z="d" aria-label="한 번 더 넣기">${I('copy')}</button><button class="ib" data-z="x" aria-label="빼기">${I('trash')}</button></div><button class="btn" id="arN">새 악보로 저장</button>${sc?'<button class="btn pri" id="arO">저장</button>':''}`});
  const G=m.$('#arG');
  const th=async(q,c)=>{const k=`${q.s}|${q.p}|${q.key}`;if(!cache[k])cache[k]=(async()=>{const h=await handle(byId(q.s),q.key),w=260,t=document.createElement('canvas');t.width=w;t.height=Math.round(w*h.ratio(q.p));await h.draw(t,q.p,w);const n=await inkCanvas(q.s,q.p,w,h.ratio(q.p));if(n){const x=t.getContext('2d');x.setTransform(1,0,0,1,0,0);x.drawImage(n,0,0)}return t})();
   try{const t=await cache[k];c.width=t.width;c.height=t.height;c.getContext('2d').drawImage(t,0,0)}catch(e){}};
@@ -75,12 +75,19 @@ function arrange(sc,start){
   if(z==='x'){if(L.length<2)return toast('한 쪽은 남아 있어야 해요');L.splice(sel,1)}
   else if(z==='d')L.splice(sel+1,0,{...L[sel]});
   else{const t=sel+ +z;if(t<0||t>=L.length)return;L.splice(t,0,L.splice(sel,1)[0]);sel=t}draw()});
- m.$('#arA').onclick=()=>pickScores('더할 악보',ids=>{ids.forEach(i=>L.push(...listOf(byId(i))));draw()});
+ m.$('#arA').onclick=()=>pickScores('추가할 악보',ids=>{ids.forEach(i=>L.push(...listOf(byId(i))));draw()});
  const save=async into=>{if(busy)return;busy=true;toast('저장하는 중이에요');
   try{const s=await mergeNew(L,m.$('#arT').value.trim()||'합친 악보',into);m.close();TAB='scores';FIL=null;PICK=null;renderList();toast('저장했어요','열기',()=>openView({score:s.id}))}
   catch(e){console.warn(e);toast('저장하지 못했어요. 다시 시도해 주세요')}busy=false};
  m.$('#arN').onclick=()=>{if(sc&&m.$('#arT').value.trim()===sc.title)m.$('#arT').value+=' 새 순서';save()};
- if(can)m.$('#arO').onclick=async()=>{if(await ask('덮어쓰기','지금 악보를 이 순서로 바꿀까요? 빼낸 쪽은 되돌릴 수 없어요.','덮어쓰기'))save(sc)}}
+ if(sc)m.$('#arO').onclick=async()=>{const lost=listOf(sc).some(a=>!L.some(b=>b.s===sc.id&&b.p===a.p)),conv=!own()&&/staff|paper|chord/.test(sc.kind);
+  if((lost||conv)&&!await ask('저장',(lost?'빼낸 쪽은 되돌릴 수 없어요. ':'')+(conv?(sc.kind==='paper'?'':sc.kind==='chord'?'저장하면 키를 더 바꿀 수 없는 악보가 돼요. ':'다른 악보와 합치면 음표를 더 고칠 수 없어요. ')+'그대로 두려면 [새 악보로 저장]을 쓰세요. ':'')+'이 악보에 저장할까요?','저장'))return;
+  if(own())return ownSave();save(sc)};
+ /* 오선지 · 빈 종이는 고칠 수 있는 채로 쪽만 옮김 */
+ async function ownSave(){if(busy)return;busy=true;const n=await notesOf(sc.id),mp=P=>{const o={};L.forEach((q,i)=>{if((P[q.p]||[]).length)o[i]=clone(P[q.p])});return o};
+  if(sc.doc){const old=sc.doc.items;sc.doc.items=L.flatMap((q,i)=>old.filter(k=>k.p===q.p).map(k=>({...clone(k),id:NT.nid(),p:i})));const bm={};sc.doc.items.forEach(k=>{if(k.bm){const z=k.bm+'|'+k.p;k.bm=bm[z]=bm[z]||NT.nid()}});sc.doc.pages=L.length;NT.forget()}
+  sc.pages=L.length;sc.title=m.$('#arT').value.trim()||sc.title;if(sc.doc)sc.doc.title=sc.title;delete sc.crops;const cu={};L.forEach((q,i)=>{if(sc.cut?.[q.p])cu[i]=sc.cut[q.p]});if(Object.keys(cu).length)sc.cut=cu;else delete sc.cut;
+  n.pages=mp(n.pages);n.layers.forEach(l=>l.pages=mp(l.pages));await DB.put('notes',n);drop(sc.id);await saveScore(sc);busy=false;m.close();renderList();toast('저장했어요','열기',()=>openView({score:sc.id}))}}
 
 function pickScores(title,done){
  const pick=[],q=modal(title,`<label class="find" style="display:block;margin-bottom:6px">${I('search')}<input id="pQ" type="search" placeholder="제목으로 찾기" aria-label="곡 찾기"></label><div id="pL"></div>`,{foot:'<button class="btn pri" id="pO">담기</button>'});
@@ -93,7 +100,7 @@ function pickScores(title,done){
 /* ---- 악보 위 작은 오선: 놓고 바로 음표 쓰기 ---- */
 const miniH=o=>o.w*(o.doc.tpl==='mini1'?.4:.3),inMini=(o,x,y)=>x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+miniH(o);
 let miT=0;const TOLD={};
-function INKTIP(){const t=INK.tool;if(TOLD[t])return;TOLD[t]=1;const s={ms:'빈 곳을 누르면 한 마디 오선이 생겨요',nd:'작은 오선 위에 그리면 음표로 바뀌어요',st:'도장을 놓은 뒤 모서리를 끌면 크기가 바뀌어요'}[t];if(s)toast(s)}
+function INKTIP(){const t=INK.tool;if(TOLD[t])return;TOLD[t]=1;const s={ms:'빈 곳을 누르면 한 마디 오선이 생겨요',nd:'작은 오선 위에 그리면 음표로 바뀌어요'}[t];if(s)toast(s)}
 function miniBars(o,n){o.bars=n;const d=o.doc,a=d.clef==='x'?NT.X0:NT.X0+NT.spOf(d)*3.8;d.items=d.items.filter(i=>!i.pre);for(let i=1;i<=n;i++)d.items.push({id:NT.nid(),t:'b',p:0,s:0,x:i===n?NT.X1:a+(NT.X1-a)*i/n,k:'|',pre:1})}
 function flushMini(){clearTimeout(miT);const q=INK.mini;INK.mini=null;if(!q)return;q.e.pend=[];V.act=q.e;pushHist();
  const r=NT.apply(q.o.doc,0,q.st);NT.keep(q.o.doc,0,r.left);DB.put('notes',q.n);drawNotes(q.e)}
@@ -111,17 +118,19 @@ function miniDown(e,ev,n,pt,L,save){
 /* ---- 필기 고르기: 옮기기 · 크기 ---- */
 function boxOf(o){
  if(o.t==='g')return[o.x,o.y,o.w,o.h];
+ if(o.g){const b=gBox(o.v),w=Math.max(.2,b.r-b.l)*o.s,h=Math.max(.2,b.b-b.t)*o.s;return[o.x-w/2,o.y-h/2,w,h]}
+ if(o.wd){const w=wdW(o.v)*o.s;return[o.x-w/2,o.y-o.s*.55,w,o.s*1.1]}
  if(o.t==='m')return[o.x,o.y,o.w,miniH(o)];
  if(o.t==='t')return[o.x-o.s*.12,o.y-o.s*1.02,txW(o)+o.s*.24,o.s*1.3*txLines(o).length];
  if(o.b){const w=Math.max(bxW(o.v),.55)*o.s+o.s*.5;return[o.x-w/2,o.y-o.s*.96,w,o.s*1.28]}
  if(o.p){let a=9,b=9,c=-9,d=-9;for(let i=0;i<o.p.length;i+=3){a=Math.min(a,o.p[i]);c=Math.max(c,o.p[i]);b=Math.min(b,o.p[i+1]);d=Math.max(d,o.p[i+1])}return[a,b,c-a,d-b]}
  const w=[...String(o.v)].reduce((a,c)=>a+(c>'\u2e80'?.95:.6),0)*o.s;return[o.t==='s'?o.x-w/2:o.x,o.y-o.s,w,o.s*1.3]}
 /* 고른 것 둘레의 틀: 모서리 동그라미를 끌면 크기가 바뀜(맞은편 모서리는 그대로) */
-function frame(){$('frm')?.remove();const s=INK.sel;if(!s||V.mode!=='ink'||!V.vis.includes(s.e))return;const e=s.e,o=s.o,f=document.createElement('div');f.id='frm';f.innerHTML=['nw','ne','sw','se'].map(k=>`<i class="hd ${k}" data-k="${k}"></i>`).join('');
- const put=()=>{const[x,y,w,h]=boxOf(o),m=.005,W=e.pw;Object.assign(f.style,{left:(x-m)*W+'px',top:(y-m)*W+'px',width:(w+2*m)*W+'px',height:(h+2*m)*W+'px'})};put();
- f.querySelectorAll('.hd').forEach(h=>h.onpointerdown=ev=>{ev.preventDefault();ev.stopPropagation();const k=h.dataset.k,B=boxOf(o),L=k.includes('w'),T=k.includes('n'),ax=L?B[0]+B[2]:B[0],ay=T?B[1]+B[3]:B[1],hx=L?B[0]:B[0]+B[2],hy=T?B[1]:B[1]+B[3],D=Math.hypot(hx-ax,hy-ay),ux=(hx-ax)/D,uy=(hy-ay)/D,[px,py]=toPage(e,ev.clientX,ev.clientY),k0=o.t==='m'?o.w:o.s;let mv=0;try{h.setPointerCapture(ev.pointerId)}catch(z){}$('selb')?.classList.add('dim');
-  h.onpointermove=q=>{const[x,y]=toPage(e,q.clientX,q.clientY);if(!mv){if(Math.hypot(x-px,y-py)<.002)return;V.act=e;pushHist();mv=1}if(o.t==='g'){shSize(o,B,k,x,y);put();drawNotes(e);return}const r=Math.max(.05,(D+(x-px)*ux+(y-py)*uy)/D);if(o.t==='m')o.w=clamp(k0*r,.14,.98);else{o.s=clamp(k0*r,.01,.25);if(o.t==='t'&&$('txS'))$('txS').value=Math.round(o.s*595)}const n=boxOf(o);o.x+=(L?ax-n[2]:ax)-n[0];o.y+=(T?ay-n[3]:ay)-n[1];put();drawNotes(e)};
-  h.onpointerup=h.onpointercancel=()=>{h.onpointermove=h.onpointerup=h.onpointercancel=null;$('selb')?.classList.remove('dim');if(!mv)return;if(o.b)SET.pen.ss=o.s;if(o.t==='t')SET.pen.ts=o.s;if(o.t==='m')SET.pen.ms=o.w;saveSet();DB.put('notes',s.n);miniTabs()}});
+function frame(){$('frm')?.remove();grpFrame();txBox();const s=INK.sel;if(!s||V.mode!=='ink'||!V.vis.includes(s.e))return;const e=s.e,o=s.o,f=document.createElement('div');f.id='frm';f.innerHTML=['nw','ne','sw','se'].map(k=>`<i class="hd ${k}" data-k="${k}"></i>`).join('')+(o.t==='t'?`<i class="hd mv" data-k="m">${I('arrows-move')}</i>`:'');
+ const put=()=>{const[x,y,w,h]=boxOf(o),m=.005,W=e.pw;Object.assign(f.style,{left:(x-m)*W+'px',top:(y-m)*W+'px',width:(w+2*m)*W+'px',height:(h+2*m)*W+'px'});f.classList.toggle('tiny',Math.min((w+2*m)*2,(h+2*m)*4)*W*V.z<150)};put();f._put=put;
+ f.querySelectorAll('.hd').forEach(h=>h.onpointerdown=ev=>{ev.preventDefault();ev.stopPropagation();const k=h.dataset.k;if(k==='m'){const[px,py]=toPage(e,ev.clientX,ev.clientY),z={x:o.x,y:o.y};let mv=0;try{h.setPointerCapture(ev.pointerId)}catch(q){}h.onpointermove=q=>{const[x,y]=toPage(e,q.clientX,q.clientY);if(!mv){if(Math.hypot(x-px,y-py)<.003)return;V.act=e;pushHist();mv=1}o.x=z.x+x-px;o.y=z.y+y-py;put();txPut();drawNotes(e)};h.onpointerup=h.onpointercancel=()=>{h.onpointermove=null;if(mv)DB.put('notes',s.n)};return}const B=boxOf(o),L=k.includes('w'),T=k.includes('n'),ax=L?B[0]+B[2]:B[0],ay=T?B[1]+B[3]:B[1],hx=L?B[0]:B[0]+B[2],hy=T?B[1]:B[1]+B[3],D=Math.hypot(hx-ax,hy-ay),ux=(hx-ax)/D,uy=(hy-ay)/D,[px,py]=toPage(e,ev.clientX,ev.clientY),k0=o.t==='m'?o.w:o.s;let mv=0;try{h.setPointerCapture(ev.pointerId)}catch(z){}$('selb')?.classList.add('dim');
+  h.onpointermove=q=>{const[x,y]=toPage(e,q.clientX,q.clientY);if(!mv){if(Math.hypot(x-px,y-py)<.002)return;V.act=e;pushHist();mv=1}if(o.t==='g'){shSize(o,B,k,x,y);put();drawNotes(e);return}const r=Math.max(.05,(D+(x-px)*ux+(y-py)*uy)/D);if(o.t==='m')o.w=clamp(k0*r,.14,.98);else{o.s=clamp(k0*r,.01,.25);if(o.t==='t'&&$('txS'))$('txS').value=Math.round(o.s*595)}const n=boxOf(o);o.x+=(L?ax-n[2]:ax)-n[0];o.y+=(T?ay-n[3]:ay)-n[1];put();txPut();drawNotes(e)};
+  h.onpointerup=h.onpointercancel=()=>{h.onpointermove=h.onpointerup=h.onpointercancel=null;$('selb')?.classList.remove('dim');if(!mv)return;if(o.b)SET.pen.ss=o.s;if(o.g||o.wd)(SET.pen.sz=SET.pen.sz||{})[o.g?'g':'w']=o.s;if(o.t==='t')SET.pen.ts=o.s;if(o.t==='m')SET.pen.ms=o.w;saveSet();DB.put('notes',s.n);miniTabs()}});
  e.inn.append(f)}
 /* 오선 넣기 도구일 때 작은 오선마다 붙는 옮기기 손잡이 */
 function miniTabs(){wrap.querySelectorAll('.mtab').forEach(b=>b.remove());if(V.mode!=='ink'||INK.tool!=='ms')return;(V.vis||[]).forEach(e=>{const n=V.notes[e.x.s];if(!n)return;(n.pages[e.x.p]||[]).forEach(o=>{if(o.t!=='m')return;const b=document.createElement('button');b.className='mtab';b.setAttribute('aria-label','이 오선 옮기기 · 크기 바꾸기');b.innerHTML=I('arrows-move');const put=()=>Object.assign(b.style,{left:(o.x+o.w/2)*e.pw+'px',top:o.y*e.pw+'px'});put();
@@ -129,16 +138,15 @@ function miniTabs(){wrap.querySelectorAll('.mtab').forEach(b=>b.remove());if(V.m
    b.onpointermove=q=>{const[x,y]=toPage(e,q.clientX,q.clientY);if(!mv){if(Math.hypot(x-px,y-py)<.004)return;V.act=e;pushHist();mv=1}o.x=z.x+x-px;o.y=z.y+y-py;put();frame();drawNotes(e)};b.onpointerup=b.onpointercancel=()=>{b.onpointermove=null;if(mv)DB.put('notes',n)}};e.inn.append(b)})})}
 function selBox(c,w,o){const[x,y,a,b]=boxOf(o),m=.008;c.save();c.strokeStyle='#6338f0';c.lineWidth=Math.max(2,w/500);c.setLineDash([w/90,w/140]);c.strokeRect((x-m)*w,(y-m)*w,(a+2*m)*w,(b+2*m)*w);c.restore()}
 function inkSel(s){
- if(!s&&!INK.sel)return;$('selb')?.remove();const old=INK.sel;INK.sel=s;if(old&&old.o.t==='t'&&old.o!==s?.o&&!String(old.o.v||'').trim()){const P=old.n.pages[old.e.x.p]||[],i=P.indexOf(old.o);if(i>=0)P.splice(i,1);V.hist.pop();DB.put('notes',old.n);undoBtns()}if(V.mode==='ink'&&INK.tool==='tx'&&old?.o!==s?.o)txRow();$('frm')?.remove();if(old&&(!s||old.e!==s.e))drawNotes(old.e);if(!s)return;
+ if(INK.grp)grpSet(null);if(!s&&!INK.sel)return;$('selb')?.remove();const old=INK.sel;INK.sel=s;if(old&&old.o.t==='t'&&old.o!==s?.o&&!String(old.o.v||'').trim()){const P=old.n.pages[old.e.x.p]||[],i=P.indexOf(old.o);if(i>=0)P.splice(i,1);if(V.hist.length&&V.hist[V.hist.length-1].p===old.e.x.p)V.hist.pop();DB.put('notes',old.n);undoBtns()}saveFlush();if(V.mode==='ink'&&INK.tool==='tx'&&old?.o!==s?.o)txRow();$('frm')?.remove();if(old&&(!s||old.e!==s.e))drawNotes(old.e);if(!s){txBox();return}if(s.o.t==='t'&&INK.tool==='tx'){drawNotes(s.e);frame();return}
  const o=s.o,d=document.createElement('div'),b=(a,h,l)=>`<button data-a="${a}" aria-label="${l}">${h}</button>`;d.className='sel';d.id='selb';
- d.innerHTML=(o.t==='m'?`<button data-a="nd" class="on" style="padding:0 16px">음표 그리기</button>`:'')+(o.t==='t'?b('ed',I('edit'),'글자 고치기'):'')+(o.t==='g'&&!/wht|box|oval/.test(o.k)?'<button data-a="fl" style="padding:0 12px">뒤집기</button>':'')+b('dup',I('copy'),'하나 더')+'<i class="dv"></i>'+b('del',I('trash'),'지우기')+b('x',I('x'),'닫기');
+ d.innerHTML=(o.t==='m'?`<button data-a="nd" class="on" style="padding:0 16px">음표 그리기</button>`:'')+(o.t==='g'&&!/wht|box|oval/.test(o.k)?'<button data-a="fl" style="padding:0 12px">뒤집기</button>':'')+b('dup',I('copy'),'하나 더')+'<i class="dv"></i>'+b('del',I('trash'),'지우기')+b('x',I('x'),'닫기');
  d.querySelectorAll('[data-a]').forEach(z=>z.onclick=()=>inkAct(z.dataset.a));stage.append(d);{const r=s.e.inn.getBoundingClientRect(),B=boxOf(o),g=stage.getBoundingClientRect();if(r.top+(B[1]+B[3])*r.width>g.bottom-110)d.classList.add('up')}drawNotes(s.e);frame()}
 function inkAct(a){
  const s=INK.sel;if(!s)return;if(a==='x')return inkSel(null);if(a==='nd'){inkSel(null);INK.tool='nd';return drawTools()}V.act=s.e;pushHist();const o=s.o,P=s.n.pages[s.e.x.p];
  if(a==='del'){s.n.pages[s.e.x.p]=P.filter(k=>k!==o);inkSel(null)}
  else if(a==='fl')shFlip(o);
  else if(a==='dup'){const c=clone(o),v=.03;if(c.p)c.p=c.p.map((q,i)=>i%3<2?q+v:q);else{c.x+=v;c.y+=v}P.push(c);inkSel({...s,o:c})}
- else if(a==='ed'){V.hist.pop();undoBtns();$('txI')?.focus();return}
  else{const k=a==='+'?1.15:1/1.15,[x,y,w,h]=boxOf(o);if(o.p)o.p=o.p.map((q,i)=>i%3===0?x+w/2+(q-x-w/2)*k:i%3===1?y+h/2+(q-y-h/2)*k:q);else if(o.t==='m')o.w=clamp(o.w*k,.2,.98);else{o.s=clamp(o.s*k,.012,.25);if(o.b)SET.pen.ss=o.s,saveSet()}}
  DB.put('notes',s.n);drawNotes(s.e);frame();miniTabs()}
 function selDown(e,ev,n,pt,L,save,only){

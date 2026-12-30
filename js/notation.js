@@ -4,12 +4,12 @@
 (function(root){
 const PW=1000,PH=1414,X0=56,X1=944;
 const TPL={
- lead:{name:'찬양 악보',desc:'코드·가사 자리가 넓은 8단',def:{clef:'x',time:null},sp:12,top:190,pitch:150,n:8,st:[['g',0]]},
- bars:{name:'4마디 악보',desc:'한 줄을 네 마디로 나눈 8단',def:{clef:'x',time:null},sp:12,top:190,pitch:150,n:8,st:[['g',0]]},
- bars8:{name:'8마디 악보',desc:'한 줄을 여덟 마디로 나눈 8단',nb:8,def:{clef:'x',time:null},sp:12,top:190,pitch:150,n:8,st:[['g',0]]},
- blank:{name:'기본 오선지',desc:'한 단씩 10줄',sp:12,top:180,pitch:121,n:10,st:[['g',0]]},
- grand:{name:'큰보표',desc:'건반용 5단',sp:12,top:180,pitch:238,n:5,st:[['g',0],['f',106]]},
- satb:{name:'4성부 합창',desc:'소프라노·알토·테너·베이스 3단',sp:10,top:180,pitch:402,n:3,st:[['g',0],['g',92],['g8',184],['f',276]]},
+ lead:{name:'악보',desc:'마디 줄 없는 8단',def:{clef:'x',time:null},sp:12,top:190,pitch:150,n:8,st:[['g',0]]},
+ bars:{name:'악보(4마디)',desc:'한 줄에 네 마디, 8단',def:{clef:'x',time:null},sp:12,top:190,pitch:150,n:8,st:[['g',0]]},
+ bars8:{name:'악보(8마디)',desc:'한 줄에 여덟 마디, 8단',nb:8,def:{clef:'x',time:null},sp:12,top:190,pitch:150,n:8,st:[['g',0]]},
+ blank:{hidden:1,name:'기본 오선지',desc:'한 단씩 10줄',sp:12,top:180,pitch:121,n:10,st:[['g',0]]},
+ grand:{hidden:1,name:'큰보표',desc:'건반용 5단',sp:12,top:180,pitch:238,n:5,st:[['g',0],['f',106]]},
+ satb:{hidden:1,name:'4성부 합창',desc:'소프라노·알토·테너·베이스 3단',sp:10,top:180,pitch:402,n:3,st:[['g',0],['g',92],['g8',184],['f',276]]},
  mini1:{hidden:1,name:'작은 오선',desc:'',sp:36,top:135,pitch:400,n:1,st:[['g',0]]},
  mini:{hidden:1,name:'작은 오선',desc:'',sp:20,top:110,pitch:300,n:1,st:[['g',0]]},
  tab:{hidden:1,name:'기타 타브',desc:'오선 + 6줄 타브 5단',sp:12,top:180,pitch:238,n:5,st:[['g',0],['tab',104]]}
@@ -73,7 +73,7 @@ function draw(ctx,doc,p,o={}){
    else{ln(X0-7,s.top-3,X0-7,bot+3,sp*.45)}}
  }
  for(const it of doc.items){if(it.p!==p)continue;const s=S[it.s];if(!s)continue;
-  const col=o.sel===it.id?(o.selColor||'#6a45ff'):it.col||ink;ctx.fillStyle=col;ctx.strokeStyle=col;
+  const col=o.sel===it.id?(o.selColor||'#6a45ff'):it.col?(o.map?o.map(it.col):it.col):ink;ctx.fillStyle=col;ctx.strokeStyle=col;
   if(it.t==='b'){const a=S[s.i-s.k],e=S[s.i-s.k+ns-1],y0=a.top,y1=e.top+(e.lines-1)*sp,x=it.x;
    if(it.k==='||'){ln(x-sp*.55,y0,x-sp*.55,y1,sp*.14);ln(x,y0,x,y1,sp*.14)}
    else if(it.k==='|]'||it.k===':|'){ln(x-sp*.8,y0,x-sp*.8,y1,sp*.14);ln(x,y0,x,y1,sp*.5)}
@@ -96,7 +96,7 @@ function draw(ctx,doc,p,o={}){
   else if(it.t==='ink'){ctx.lineWidth=sp*.17;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();it.pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));if(it.pts.length===1)ctx.lineTo(it.pts[0][0]+.1,it.pts[0][1]);ctx.stroke()}
  }
  ctx.fillStyle=ink;
- for(const b of beams){ctx.fillStyle=b.a[0].col||ink;const th=sp*.5,lv=(i0,i1,off)=>{const x0=g[b.a[i0].id].x-sp*.06,x1=(typeof i1==='number'&&i1<0?g[b.a[i0].id].x+(-i1)*0:g[b.a[i1].id].x)+sp*.06,y=x=>b.b+b.sl*(x-b.x0)+off*b.dir;ctx.beginPath();ctx.moveTo(x0,y(x0));ctx.lineTo(x1,y(x1));ctx.lineTo(x1,y(x1)+th*b.dir);ctx.lineTo(x0,y(x0)+th*b.dir);ctx.fill()};
+ for(const b of beams){ctx.fillStyle=b.a[0].col?(o.map?o.map(b.a[0].col):b.a[0].col):ink;const th=sp*.5,lv=(i0,i1,off)=>{const x0=g[b.a[i0].id].x-sp*.06,x1=(typeof i1==='number'&&i1<0?g[b.a[i0].id].x+(-i1)*0:g[b.a[i1].id].x)+sp*.06,y=x=>b.b+b.sl*(x-b.x0)+off*b.dir;ctx.beginPath();ctx.moveTo(x0,y(x0));ctx.lineTo(x1,y(x1));ctx.lineTo(x1,y(x1)+th*b.dir);ctx.lineTo(x0,y(x0)+th*b.dir);ctx.fill()};
   lv(0,b.a.length-1,0);
   for(let i=0;i<b.a.length;i++)if(b.a[i].d>=16){if(b.a[i+1]&&b.a[i+1].d>=16)lv(i,i+1,sp*.75);
    else if(!(b.a[i-1]&&b.a[i-1].d>=16)){const x=g[b.a[i].id].x,d=i?-1:1,x0=Math.min(x,x+d*sp),x1=Math.max(x,x+d*sp),y=z=>b.b+b.sl*(z-b.x0)+sp*.75*b.dir;ctx.beginPath();ctx.moveTo(x0,y(x0));ctx.lineTo(x1,y(x1));ctx.lineTo(x1,y(x1)+th*b.dir);ctx.lineTo(x0,y(x0)+th*b.dir);ctx.fill()}}}
@@ -112,24 +112,52 @@ function autoBeam(doc){const S=staves(doc);const comp=doc.time&&doc.time[1]===8&
   for(const it of seq){while(bars[bi]&&bars[bi].x<it.x){flush();t=0;bi++}
    const b=Math.floor(t/beat+1e-6);if(it.t==='n'&&it.d>=8){if(gb!==b)flush();gb=b;grp.push(it)}else flush();t+=dur(it)}
   flush()}}
-function tidy(doc){autoBeam(doc);const sp=spOf(doc),S=staves(doc),nsys=TPL[doc.tpl].n;
+/* 출판 악보처럼: 마디 폭을 고르게(내용이 많은 마디는 넓게), 음 길이에 비례한 간격, 임시표·가사 자리 확보,
+   마디를 혼자 채우는 쉼표는 가운데, 기둥 길이·방향과 꼬리 묶음은 표준으로 */
+function tidy(doc){for(const i of doc.items)if(i.t==='n'&&!sSl(i))delete i.tip;autoBeam(doc);RAW=[];const sp=spOf(doc),S=staves(doc),nsys=TPL[doc.tpl].n;
+ const solve=(W,M,room)=>{ // Σ max(M, k·W) = room 이 되는 폭
+  const sum=k=>W.reduce((a,w,i)=>a+Math.max(M[i],k*w),0);if(sum(0)>=room){const s=sum(0);return M.map(m=>m*room/s)}let lo=0,hi=1;while(sum(hi)<room&&hi<1e4)hi*=2;for(let i=0;i<40;i++){const k=(lo+hi)/2;sum(k)<room?lo=k:hi=k}return W.map((w,i)=>Math.max(M[i],hi*w))};
  for(let p=0;p<doc.pages;p++)for(let y=0;y<nsys;y++){
-  const ss=S.filter(s=>s.sys===y),bars=sysBars(doc,p,S,y),cols=new Map(),pos=[];
-  for(const s of ss){let t=0,bi=0;for(const it of seqOf(doc,p,s.i)){while(bars[bi]&&bars[bi].x<it.x){bi++;t=0}const k=bi*1000+t;if(!cols.has(k))cols.set(k,{k,its:[],acc:0});const c=cols.get(k);c.its.push(it);if(it.t==='n'&&it.ps.some(q=>q.a))c.acc=1;t+=dur(it)}}
-  const list=[...cols.values()].sort((a,b)=>a.k-b.k);if(!list.length)continue;
-  let x=0;const plan=[];let bi=0;
-  list.forEach((c,i)=>{const cb=Math.floor(c.k/1000);while(bi<cb){plan.push({bar:bars[bi],x:x+sp*.2});x+=sp*1.5;bi++}
-   if(c.acc)x+=sp*1.1;plan.push({c,x});const n=list[i+1],m=Math.min(...c.its.map(dur)),d=n&&Math.floor(n.k/1000)===cb?n.k-c.k:m;let w=sp*(1.5+2.2*Math.pow(Math.max(.25,d),.62));
-   const ly=doc.items.filter(z=>z.p===p&&z.t==='l'&&S[z.s].sys===y&&c.its.some(q=>Math.abs(q.x-z.x)<sp*1.2));const lw=Math.max(0,...ly.map(z=>[...z.v].reduce((a,ch)=>a+(ch.charCodeAt(0)>255?1.35:.78),0)*sp+sp*.6));x+=Math.max(w,lw)});
-  while(bi<bars.length){plan.push({bar:bars[bi],x:x+sp*.2,last:bi===bars.length-1});x+=sp*1.5;bi++}
-  const a=startX(doc,p,y),last=plan[plan.length-1],room=X1-a;let k=1;const wid=last.bar?last.x:x;
-  if(last.bar&&wid>room*.55||wid>room)k=room/wid;
-  const map=[];for(const q of plan){const nx=a+q.x*k;if(q.bar){map.push([q.bar.x,nx]);q.nx=nx}else{map.push([Math.min(...q.c.its.map(i=>i.x)),nx]);q.nx=nx}}
-  map.sort((u,v)=>u[0]-v[0]);
-  const conv=x=>{let b=map[0];for(const m of map)if(Math.abs(m[0]-x)<Math.abs(b[0]-x))b=m;return Math.max(X0,x-b[0]+b[1])};
-  for(const it of doc.items)if(it.p===p&&(it.t==='c'||it.t==='l')&&S[it.s]&&S[it.s].sys===y){it.x=conv(it.x)}
-  for(const q of plan)if(q.bar)q.bar.x=Math.min(X1,q.nx);else q.c.its.forEach(i=>i.x=q.nx)}
+  const ss=S.filter(s=>s.sys===y),bars=sysBars(doc,p,S,y).filter((b,i,a)=>!i||b.x-a[i-1].x>.1),nb=bars.length,ms=Array.from({length:nb+1},()=>new Map());
+  for(const s of ss){let t=0,bi=0;for(const it of seqOf(doc,p,s.i)){while(bars[bi]&&bars[bi].x<it.x+.3*sp){bi++;t=0}const M=ms[bi],k=Math.round(t*96);if(!M.has(k))M.set(k,{t,its:[]});M.get(k).its.push(it);t+=dur(it)}}
+  if(!ms.some(m=>m.size))continue;
+  const words=doc.items.filter(z=>z.p===p&&z.t==='l'&&S[z.s]&&S[z.s].sys===y),chs=doc.items.filter(z=>z.p===p&&z.t==='c'&&S[z.s]&&S[z.s].sys===y);
+  const wide=(v,a,b)=>[...v].reduce((n,c)=>n+(c>'\u2e80'?a:b),0)*sp;
+  const A0=bare(doc)&&!doc.key&&!(p===0&&y===0&&doc.time)?X0:startX(doc,p,y)-.9*sp;
+  const open=ms[nb].size>0,N=nb+(open?1:0),lastEnd=nb?bars[nb-1].x:0,close=!open&&nb&&lastEnd>X1-3*sp;
+  const Q=[];for(let i=0;i<N;i++){const cols=[...ms[i].values()].sort((a,b)=>a.t-b.t),W=[],M=[],acc=[];
+   cols.forEach((c,j)=>{const n=cols[j+1],d=n?n.t-c.t:Math.min(...c.its.map(dur)),ac=c.its.some(i=>i.t==='n'&&i.ps.some(q=>q.a))?1:0;acc.push(ac*sp*1.15);W.push(sp*(1.1+2.4*Math.pow(Math.max(.2,d),.6)));
+    const nac=n&&n.its.some(i=>i.t==='n'&&i.ps.some(q=>q.a))?1.15:0,dot=c.its.some(i=>i.dot)?.7:0,hd=c.its.some(i=>i.d===1)?1.7:1.2;let m=sp*(hd+.55+dot+nac);
+    const near=(L,k)=>L.filter(z=>c.its.some(q=>Math.abs(q.x-z.x)<sp*1.6)).map(k);
+    m=Math.max(m,...near(words,z=>wide(z.v,1.4,.78)+sp*.5),...near(chs,z=>wide(z.v,1.6,.98)+sp*.7));M.push(m)});
+   const L=bars[i-1],R=bars[i],pl=sp*((L?1:.9)+(L&&L.k==='|:'?1.6:0))+(acc[0]||0),pr=sp*(!R?0:R.k===':|'?1.7:R.k==='|]'||R.k==='||'?.9:.35);
+   Q.push({cols,W,M,pl,pr,nat:pl+pr+Math.max(3.2*sp,W.reduce((a,w,j)=>a+Math.max(w,M[j]),0)),min:pl+pr+Math.max(2*sp,M.reduce((a,b)=>a+b,0))})}
+  const nat=Q.reduce((a,q)=>a+q.nat,0);let room=X1-A0;if(!close&&nat<room*.62)room=Math.max(nat*1.12,open?0:lastEnd-A0);
+  // 마디 폭: 모두 들어가면 똑같이, 아니면 내용만큼
+  const eq=room/N,ws=Q.every(q=>q.min<=eq)&&Q.every(q=>q.nat<=eq*1.25)?Q.map(()=>eq):solve(Q.map(q=>q.nat),Q.map(q=>q.min),room);
+  const map=[[A0,A0]];let x=A0;
+  Q.forEach((q,i)=>{const L=x,R=i===N-1&&close?X1:x+ws[i];x=R;const n=q.cols.length,one=n===1&&q.cols[0].its.every(k=>k.t==='r'&&(k.d===1||q.cols[0].its.length));
+   if(one)q.cols[0].nx=(L+R)/2-.56*sp;
+   else if(n){const w=solve(q.W,q.M,R-L-q.pl-q.pr);let z=L+q.pl;q.cols.forEach((c,j)=>{c.nx=z;z+=w[j]})}
+   for(const c of q.cols)map.push([Math.min(...c.its.map(k=>k.x)),c.nx,1]);if(bars[i])map.push([bars[i].x,R])});
+  map.push([X1,Math.max(X1,x)]);map.sort((u,v)=>u[0]-v[0]);
+  const conv=(v,snap)=>{if(snap){const m=map.filter(q=>q[2]).reduce((a,q)=>!a||Math.abs(q[0]-v)<Math.abs(a[0]-v)?q:a,null);if(m&&Math.abs(m[0]-v)<1.6*sp)return m[1]}let i=map.findIndex(q=>q[0]>=v);if(i<0)return Math.min(X1,v);if(!i)return v;const a=map[i-1],b=map[i];return a[1]+(b[1]-a[1])*(v-a[0])/((b[0]-a[0])||1)};
+  for(const it of doc.items){if(it.p!==p||!S[it.s]||S[it.s].sys!==y)continue;if(it.t==='c'||it.t==='l')it.x=conv(it.x,1);else if(it.t==='ink'){const b=box(it.pts),d=conv(b.cx)-b.cx;it.pts=it.pts.map(q=>[q[0]+d,q[1]]);it.x+=d}}
+  Q.forEach((q,i)=>{for(const c of q.cols)c.its.forEach(k=>k.x=c.nx)});
+  let z=A0;Q.forEach((q,i)=>{z=i===N-1&&close?X1:z+ws[i];if(bars[i])bars[i].x=Math.min(X1,z)})}
  return doc}
+
+/* 지우개: 지나간 자리에 닿은 것. 머리·기둥·꼬리 어디를 문질러도 됨. 묶음 줄만 지우면 낱개 음표로 */
+function sweep(doc,p,path,R,first){const sp=spOf(doc),{g,beams,S}=geom(doc,p),hit=[],cut=[],seg=(x,y,a,b,c,d)=>{const L=(c-a)**2+(d-b)**2,t=L?Math.max(0,Math.min(1,((x-a)*(c-a)+(y-b)*(d-b))/L)):0;return hyp(x-a-(c-a)*t,y-b-(d-b)*t)},near=(f,m)=>path.some(q=>f(q[0],q[1])<R+m*sp),inb=(x0,y0,x1,y1)=>path.some(([x,y])=>x>x0-R&&x<x1+R&&y>y0-R&&y<y1+R);
+ for(const it of doc.items){if(it.p!==p||!S[it.s])continue;const s=S[it.s];
+  if(it.t==='n'){const G=g[it.id];if(it.ps.some(q=>near((x,y)=>Math.max(0,hyp((x-it.x-.6*sp)*.8,y-s.top-q.pos*sp/2)-.45*sp),.12)))hit.push(it);else if(G&&near((x,y)=>seg(x,y,G.x,G.y0,G.x,G.y1-(G.beamed?.9*sp*G.dir*-1:0)),.12))hit.push(it);else if(G&&!G.beamed&&it.d>=8&&inb(G.x,Math.min(G.y1,G.y1+2.4*sp*G.dir),G.x+1.1*sp,Math.max(G.y1,G.y1+2.4*sp*G.dir)))hit.push(it)}
+  else if(it.t==='r'){if(inb(it.x,s.top+.8*sp,it.x+1.1*sp,s.top+3.2*sp))hit.push(it)}
+  else if(it.t==='b'){if(first&&Math.abs(first[0]-it.x)<Math.max(.45*sp,R*.5)&&first[1]>s.top-.5*sp&&first[1]<s.top+4.5*sp)hit.push(it)}
+  else if(it.t==='c'){if(inb(it.x,s.top-4*sp,it.x+[...it.v].length*sp*.95,s.top-2.4*sp))hit.push(it)}
+  else if(it.t==='l'){const w=[...it.v].reduce((a,c)=>a+(c>'\u2e80'?1.4:.75),0)*sp,Y=s.top+sp*(7.2+(it.ln||0)*1.7);if(inb(it.x+.6*sp-w/2,Y-1.3*sp,it.x+.6*sp+w/2,Y))hit.push(it)}}
+ if(hit.some(i=>i.t!=='b'))for(let i=hit.length;i--;)if(hit[i].t==='b')hit.splice(i,1);
+ for(const b of beams)if(!b.a.some(i=>hit.includes(i))&&path.some(([x,y])=>{const x1=g[b.a[b.a.length-1].id].x;if(x<b.x0-R||x>x1+R)return false;const Y=b.b+b.sl*(x-b.x0)+.4*sp*b.dir;return Math.abs(y-Y)<R+.4*sp}))cut.push(...b.a);
+ return{hit,cut}}
 
 /* ---------- 조옮김 ---------- */
 function transpose(doc,to){const from=doc.key;if(from===to)return doc;const L=k=>mod(k*4,7),M=k=>mod(k*7,12);
@@ -376,6 +404,10 @@ let RAW=[];const RT=60000,clsOf=(H,S,sp,top)=>{const r=H.run(S.map(s=>s.map(([x,
 function remember(doc,p,st,q,S,it,undo){const now=Date.now();RAW=RAW.filter(r=>now-r.t<RT&&r.doc===doc).slice(-40);RAW.push({doc,p,st,s:S,t:now,it,x:it&&it.x,d:it&&it.d,n:it&&it.ps?it.ps.length:0,ps:it&&it.ps?it.ps[0].pos:0,k:keyOf(q),undo})}
 const fresh=(doc,r)=>r.it?doc.items.includes(r.it)&&(r.undo||(r.it.x===r.x&&r.it.d===r.d&&!r.it.bm&&(!r.it.ps||(r.it.ps.length===r.n&&r.it.ps[0].pos===r.ps)))):r.undo;
 function rejoin(doc,p,strokes){const H=root.HN;if(!H||!RAW.length)return strokes;const sp=spOf(doc),S=staves(doc),now=Date.now(),R=RAW.filter(r=>r.doc===doc&&r.p===p&&now-r.t<RT&&fresh(doc,r));if(!R.length)return strokes;
+ if(strokes.length===1){const b=box(strokes[0]),mx=Math.max(b.w,b.h)/sp,q=strokes[0].map(([x,y])=>[x/sp,y/sp]);
+  if(mx<.42)return strokes; // 나중에 찍은 점
+  const f=feats(q);if(f.b.w>2&&turns(f.P,0,.22)>=5)return strokes; // 문질러 지우기
+  if((kindOf(q)||{}).k==='beam'&&b.w>1.6*sp){const g=geom(doc,p).g,on=doc.items.filter(i=>i.p===p&&i.t==='n'&&i.d>=4&&g[i.id]&&Math.max(...i.ps.map(z=>Math.abs(b.cy-(S[i.s].top+z.pos*sp/2))))>1.5*sp&&[g[i.id].x,i.tip?i.tip[0]:g[i.id].x].some(x=>x>b.x0-.7*sp&&x<b.x1+.7*sp));if(on.length>1)return strokes}} // 음표 여럿에 걸친 묶음 줄
  const near=(a,B)=>B.some(b=>minDist(resample(a,sp*.12),resample(b,sp*.12))<.85*sp),hit=R.filter(r=>strokes.some(s=>near(s,r.s)));if(!hit.length)return strokes;
  // 새 획만으로 이미 온전한 기호면 그대로 둠
  const top=S[hit[0].st].top,mb=box(strokes.flat()),me=clsOf(H,strokes,sp,top),ink=doc.items.filter(i=>i.t==='ink'&&i.p===p&&hit.some(r=>near(i.pts,r.s))&&strokes.some(s=>near(s,[i.pts])));
@@ -441,5 +473,5 @@ function apply(doc,p,strokes){const sp=spOf(doc),S=staves(doc);const by={};
 /* 그린 채로 남은 것까지 모두 다시 알아보기 */
 function retry(doc){let n=0;for(let p=0;p<doc.pages;p++){const a=doc.items.filter(i=>i.t==='ink'&&i.p===p);if(!a.length)continue;doc.items=doc.items.filter(i=>!a.includes(i));const r=apply(doc,p,a.map(i=>i.pts));n+=r.made.length;keep(doc,p,r.left)}return n}
 function keep(doc,p,left){const S=staves(doc),sp=spOf(doc);left.forEach(s=>{const b=box(s),st=S.reduce((a,z)=>Math.abs(b.cy-z.top-2*sp)<Math.abs(b.cy-a.top-2*sp)?z:a);doc.items.push({id:nid(),t:'ink',p,s:st.i,x:s[0][0],pts:s.map(q=>[+q[0].toFixed(1),+q[1].toFixed(1)])})})}
-root.NT={sSl,bare,preset,retry,keep,kindOf,waitFor,PW,PH,X0,X1,TPL,CLEF,staves,spOf,startX,draw,geom,tidy,autoBeam,transpose,events,recognize,apply,nid,dur,box,keyAlt,diaOf,mod};
+root.NT={sweep,forget(){RAW=[]},sSl,bare,preset,retry,keep,kindOf,waitFor,PW,PH,X0,X1,TPL,CLEF,staves,spOf,startX,draw,geom,tidy,autoBeam,transpose,events,recognize,apply,nid,dur,box,keyAlt,diaOf,mod};
 })(typeof window!=='undefined'?window:globalThis);

@@ -3,10 +3,10 @@ const TF=[["blackhansans","검은고딕",1],["dohyeon","도현체",1],["jua","�
 const tfP={},tfOk={};
 const tfGet=(id,pv)=>{const k=id+(pv?'-p':'');return tfP[k]||(tfP[k]=(async()=>{try{const f=new FontFace((pv?'JP-':'JF-')+id,`url(fonts/t/${k}.woff2)`,{weight:'100 900'});document.fonts.add(f);await f.load();tfOk[k]=1}catch(e){delete tfP[k]}})())};
 const tfName=id=>(TF.find(f=>f[0]===id)||[0,'프리텐다드'])[1];
-const tfCss=o=>`700 100px ${o.f?`"JF-${o.f}",`:''}Pretendard,sans-serif`;
+const tfCss=o=>`${o.it?'italic ':''}${o.bd===0?500:700} 100px ${o.f?`"JF-${o.f}",`:''}Pretendard,sans-serif`;
 const tfNeed=L=>[...new Set((L||[]).filter(o=>o.t==='t'&&o.f&&!tfOk[o.f]).map(o=>o.f))];
 const tfC=document.createElement('canvas').getContext('2d');
-const txLines=o=>String(o.v||'글자').split('\n'),txW=o=>{tfC.font=tfCss(o);return Math.max(.6,...txLines(o).map(l=>tfC.measureText(l).width/100))*o.s};
+const txLines=o=>String(o.v||' ').split('\n'),txW=o=>{tfC.font=tfCss(o);return Math.max(.6,...txLines(o).map(l=>tfC.measureText(l).width/100))*o.s};
 function fontDlg(cur,done){const row=([id,n,k])=>`<button class="fo ${id===(cur||'')?'on':''}" data-f="${id}"><span style="font-family:'JP-${id}',Pretendard">${n} <em>${k?'주 은혜 놀라와':'Amazing Grace'}</em></span></button>`;
  const m=modal('글꼴',`<div class="seg" style="margin-bottom:8px"><button data-g="1" class="on">한글</button><button data-g="0">영문</button></div><div id="fL"></div>`,{cls:'sm'});
  const dr=g=>{m.$('#fL').innerHTML=(g?`<button class="fo ${cur?'':'on'}" data-f=""><span>프리텐다드 <em>주 은혜 놀라와</em></span></button>`:'')+TF.filter(f=>f[2]===g).map(row).join('');m.querySelectorAll('[data-g]').forEach(b=>b.classList.toggle('on',+b.dataset.g===g));TF.forEach(f=>f[2]===g&&tfGet(f[0],1));m.querySelectorAll('[data-f]').forEach(b=>b.onclick=async()=>{const id=b.dataset.f;m.close();if(id)await tfGet(id);done(id)});m.querySelector('.fo.on')?.scrollIntoView({block:'center'})};
