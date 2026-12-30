@@ -39,13 +39,13 @@ let showN=0;async function show(){if(!V.on)return;const my=++showN,W=stage.clien
  pos.forEach((q,k)=>{const e=pageEl(q.x),[w,h]=sz[k],half=nx&&k===pos.length-1;let x=md==='two'?(W-tw)/2+(k?sz[0][0]+g:0):(W-w)/2,y=md==='wide'?0:(H-h)/2;const pw=w/(1-q.c.l-q.c.r),ph=pw*getR(byId(q.x.s),q.x.p);
   Object.assign(e.el.style,{display:'block',left:x+'px',top:y+'px',width:w+'px',height:h+'px'});Object.assign(e.inn.style,{width:pw+'px',height:ph+'px',left:-q.c.l*pw+'px',top:-q.c.t*ph+'px'});e.el.classList.toggle('night',!!SET.night&&V.mode!=='edit');e.rect={x,y,w,h};e.pw=pw;
   if(half){e.el.classList.add('halfed');const l=document.createElement('div');l.className='hline';Object.assign(l.style,{left:x+'px',top:y+h/2-1+'px',width:w+'px'});wrap.append(l)}jobs.push(render(e,pw))});
- V.vis=pos.map(q=>pageEl(q.x));applyZ();bottom();await Promise.all(jobs);if(my!==showN)return;
+ V.vis=pos.map(q=>pageEl(q.x));applyZ();bottom();await Promise.all(jobs);if(my!==showN)return;frame();miniTabs();
  // 이웃 쪽 미리 그리기
  const step=md==='two'?2:1;for(const j of[V.i+step,V.i+step+(md==='two'?1:0),V.i-1]){const x=V.list[j];if(!x||all.includes(x))continue;const e=pageEl(x);if(e.el.style.display!=='block'){e.el.style.display='none';const pw=V.vis[0].pw;await render(e,pw)}if(my!==showN)return}
  while(V.els.size>7){let k=null;for(const[a,e]of V.els)if(!V.vis.includes(e)){k=a;break}if(!k)break;const e=V.els.get(k);e.el.remove();e.b.width=e.n.width=0;V.els.delete(k)}}
 function applyZ(){const W=stage.clientWidth,H=stage.clientHeight,r=(V.vis||[]).map(e=>e.rect).filter(Boolean);if(r.length){const x0=Math.min(...r.map(a=>a.x)),y0=Math.min(...r.map(a=>a.y)),x1=Math.max(...r.map(a=>a.x+a.w)),y1=Math.max(...r.map(a=>a.y+a.h));
   const lim=(t,a,b,S)=>{const s=(b-a)*V.z;return s<=S?(S-s)/2-a*V.z:clamp(t,S-b*V.z,-a*V.z)};V.tx=lim(V.tx,x0,x1,W);V.ty=lim(V.ty,y0,y1,H);V.ext={y0:y0*V.z+V.ty,y1:y1*V.z+V.ty}}
- wrap.style.transform=`translate(${V.tx}px,${V.ty}px) scale(${V.z})`}
+ wrap.style.setProperty('--iz',1/V.z);wrap.style.transform=`translate(${V.tx}px,${V.ty}px) scale(${V.z})`}
 function zoomAt(z,cx,cy){z=clamp(z,1,5);const k=z/V.z;V.tx=cx-(cx-V.tx)*k;V.ty=cy-(cy-V.ty)*k;V.z=z;applyZ()}
 let sharpT;const sharpen=()=>{clearTimeout(sharpT);sharpT=setTimeout(()=>(V.vis||[]).forEach(e=>render(e,e.pw)),160)};
 function go(d){if(!V.on)return;flushMini();inkSel(null);flushInk();const md=V.md;hideSel();
@@ -62,7 +62,7 @@ function bars(){const c=cur(),sc=curSc(),m=V.mode;$('vt').innerHTML=m==='view'?`
  const on=(id,f)=>{const b=$(id);if(b)b.onclick=f};on('vBack',closeView);on('vSets',()=>{if(V.set&&!SP.id)SP.id=V.set.id;SP.edit=false;openPanel()});on('vPen',()=>setMode('ink'));on('vEdit',()=>setMode('edit'));on('vMet',()=>metToggle());on('vMore',viewMenu);on('vShr',()=>shareDlg(null,[curSc()]));on('vKey',keyMenu);on('uDone',()=>setMode('view'));on('uUndo',()=>undo());on('uRedo',()=>undo(1));drawTools();undoBtns()}
 function bottom(){const c=cur();if(!c)return;const a=c.p+1+(V.md==='two'&&V.list[V.i+1]?.k===c.k?`–${c.p+2}`:'');$('vb').innerHTML=`<button class="ib" id="bP" aria-label="이전 쪽">${I('chevron-left')}</button><input type="range" id="bR" min="0" max="${V.list.length-1}" value="${V.i}" aria-label="쪽 이동" ${V.list.length<2?'disabled':''}><small>${a} / ${c.n}쪽${V.set?` · ${c.k+1}/${V.items.length}곡`:''}</small><button class="ib" id="bN" aria-label="다음 쪽">${I('chevron-right')}</button>`;
  $('bP').onclick=()=>go(-1);$('bN').onclick=()=>go(1);$('bR').oninput=e=>{const v=+e.target.value;if(v!==V.i)jump(v)};}
-function setMode(m){if(m===V.mode)return;penClose();flushMini();inkSel(null);finishEdit();V.mode=m;V.hist=[];V.redo=[];V.half=0;resetZ();$('view').classList.remove('clean');if(V.on){bars();show().then(()=>{if(m==='edit'&&V.mode==='edit'&&stage.clientWidth<600&&V.z===1){V.z=2.1;V.tx=0;V.ty=-1e3*0;const e=V.vis[0];if(e){V.tx=-e.rect.x*2.1;V.ty=-(e.rect.y+e.rect.h*.06)*2.1}applyZ();sharpen()}})}}
+function setMode(m){if(m===V.mode)return;penClose();flushMini();inkSel(null);finishEdit();V.mode=m;V.hist=[];V.redo=[];V.half=0;resetZ();if(m==='ink'&&V.on&&curSc()?.kind==='staff'&&!TOLD.ink){TOLD.ink=1;toast('필기는 그린 모양 그대로 남아요','음표로 쓰기',()=>setMode('edit'))}$('view').classList.remove('clean');if(V.on){bars();show().then(()=>{if(m==='edit'&&V.mode==='edit'&&stage.clientWidth<600&&V.z===1){V.z=2.1;V.tx=0;V.ty=-1e3*0;const e=V.vis[0];if(e){V.tx=-e.rect.x*2.1;V.ty=-(e.rect.y+e.rect.h*.06)*2.1}applyZ();sharpen()}})}}
 function keyMenu(){const c=cur(),sc=curSc(),k0=sc.key,list=/m$/.test(k0)?CH.MKEYS:CH.KEYS;const m=modal('키 바꾸기',`<div class="stamps" style="flex-wrap:wrap">${list.map(k=>`<button data-k="${k}" class="${k===(c.key||k0)?'on':''}">${k}${k===k0?' (원래)':''}</button>`).join('')}</div><p class="hint" style="margin-top:12px">${V.set?'이 연주목록 안에서만 바뀌어요.':'원래 악보는 그대로 두고 화면에서만 바꿔 보여요.'}</p>`,{cls:'sm'});
  m.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{const k=b.dataset.k===k0?'':b.dataset.k;if(V.set){V.items[c.k].key=k;await DB.put('sets',V.set)}else V.keys[sc.id]=k;m.close();await buildList();V.i=clamp(V.list.findIndex(x=>x.k===c.k),0,V.list.length-1);clearEls();bars();show()})}
 function viewMenu(){const sc=curSc();const m=modal('보기',`<div class="seg" style="margin-bottom:8px;overflow-x:auto">${[['auto','자동'],['one','한 쪽'],['two','두 쪽'],['wide','폭 맞춤']].map(([k,n])=>`<button data-m="${k}" class="${SET.mode===k?'on':''}">${n}</button>`).join('')}</div>
@@ -86,22 +86,22 @@ function drawItem(c,w,o,col){const p=o.p;c.save();if(o.t==='h'||o.t==='p'){c.str
  else if(o.t==='m'){c.translate(o.x*w,o.y*w);c.scale(o.w*w/1000,o.w*w/1000);NT.draw(c,o.doc,0,{ink:col||'#111'})}
  else if(o.b){const[x,y,a,b]=boxOf(o).map(v=>v*w),k=col||o.c;c.fillStyle='#fff';c.fillRect(x,y,a,b);c.strokeStyle=c.fillStyle=k;c.lineWidth=Math.max(1,o.s*w*.075);c.strokeRect(x,y,a,b);c.textAlign='center';c.textBaseline='alphabetic';c.font=`700 ${o.s*w}px ${BXF}`;c.fillText(o.v,o.x*w,o.y*w)}
  else{c.fillStyle=col||o.c;c.textBaseline='alphabetic';c.textAlign=o.t==='s'?'center':'left';c.font=o.m?`${o.s*w}px Bravura`:`700 ${o.s*w}px Pretendard,sans-serif`;String(o.v).split('\n').forEach((l,i)=>c.fillText(l,o.x*w,(o.y+i*o.s*1.3)*w))}c.restore()}
-async function drawNotes(e){const n=await notesOf(e.x.s),c=e.n.getContext('2d'),w=e.n.width;c.clearRect(0,0,w,e.n.height);n.layers.forEach((l,i)=>l.on&&(l.pages[e.x.p]||[]).forEach(o=>drawItem(c,w,o,o.t==='h'?null:LAYC[i%4])));(n.pages[e.x.p]||[]).forEach(o=>drawItem(c,w,o));if(e.pend)e.pend.forEach(s=>pendDraw(c,w,s));if(INK.sel&&V.mode==='ink'&&INK.sel.e===e)selBox(c,w,INK.sel.o)}
+async function drawNotes(e){const n=await notesOf(e.x.s),c=e.n.getContext('2d'),w=e.n.width;c.clearRect(0,0,w,e.n.height);n.layers.forEach((l,i)=>l.on&&(l.pages[e.x.p]||[]).forEach(o=>drawItem(c,w,o,o.t==='h'?null:LAYC[i%4])));(n.pages[e.x.p]||[]).forEach(o=>drawItem(c,w,o));if(e.pend)e.pend.forEach(s=>pendDraw(c,w,s));}
 const redrawNotes=id=>V.els.forEach(e=>e.x.s===id&&drawNotes(e));
 function pushHist(){const c=cur(),e=V.act||V.vis[0];if(V.mode==='edit'){V.hist.push(JSON.stringify(curSc().doc))}else{const n=V.notes[e.x.s];V.hist.push({s:e.x.s,p:e.x.p,v:JSON.stringify(n.pages[e.x.p]||[])})}if(V.hist.length>80)V.hist.shift();V.redo=[];undoBtns()}
 function undo(re){flushMini();inkSel(null);flushInk();hideSel();const A=re?V.redo:V.hist,B=re?V.hist:V.redo,h=A.pop();if(!h)return;if(V.mode==='edit'){const sc=curSc();B.push(JSON.stringify(sc.doc));sc.doc=JSON.parse(h);staffChanged()}
- else{const n=V.notes[h.s];B.push({s:h.s,p:h.p,v:JSON.stringify(n.pages[h.p]||[])});n.pages[h.p]=JSON.parse(h.v);DB.put('notes',n);redrawNotes(h.s)}undoBtns()}
+ else{const n=V.notes[h.s];B.push({s:h.s,p:h.p,v:JSON.stringify(n.pages[h.p]||[])});n.pages[h.p]=JSON.parse(h.v);DB.put('notes',n);redrawNotes(h.s);miniTabs()}undoBtns()}
 const undoBtns=()=>{if($('uUndo')){$('uUndo').disabled=!V.hist.length&&!(V.vis||[]).some(e=>e.pend?.length);$('uRedo').disabled=!V.redo.length}};
 /* 손 · 펜 입력 */
 const P=new Map();let G=null,penSeen=false;
 const hitPage=(x,y)=>{for(const e of[...(V.vis||[])].reverse()){const r=e.el.getBoundingClientRect(),h=e.el.classList.contains('halfed')?r.height/2:r.height;if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.top+h)return e}return null};
 const toPage=(e,x,y)=>{const r=e.inn.getBoundingClientRect();return[(x-r.left)/r.width,(y-r.top)/r.width]};
 const canDraw=t=>V.mode!=='view'&&(t==='pen'||t==='mouse'||SET.finger||!penSeen);
-stage.addEventListener('pointerdown',ev=>{if(ev.target.closest('.sel,.pop,#met,#penp')||ev.button>0)return;if($('pop'))popDone();penClose();if(ev.pointerType==='pen'&&!penSeen){penSeen=true}
+stage.addEventListener('pointerdown',ev=>{if(ev.target.closest('.sel,.pop,#met,#penp,.hd,.mtab')||ev.button>0)return;if($('pop'))popDone();penClose();if(ev.pointerType==='pen'&&!penSeen){penSeen=true}
  try{stage.setPointerCapture(ev.pointerId)}catch(e){}P.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,sx:ev.clientX,sy:ev.clientY,t:performance.now(),type:ev.pointerType});
  const tch=[...P.values()].filter(p=>p.type==='touch');if(tch.length===2&&!(G&&G.k==='draw'&&G.pen)){if(G&&G.cancel)G.cancel();const[a,b]=tch,r=stage.getBoundingClientRect();G={k:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y),z:V.z,cx:(a.x+b.x)/2-r.left,cy:(a.y+b.y)/2-r.top};return}
  if(P.size>1&&ev.pointerType==='touch')return;
- if(canDraw(ev.pointerType)){const e=hitPage(ev.clientX,ev.clientY);if(e){V.act=e;const g=(V.mode==='ink'?inkDown:staffDown)(e,ev);if(g){G={k:'draw',id:ev.pointerId,pen:ev.pointerType==='pen',...g};return}}}
+ if(canDraw(ev.pointerType)){const e=hitPage(ev.clientX,ev.clientY);if(e){V.act=e;const g=(V.mode==='ink'?inkDown:staffDown)(e,ev);if(g){G={k:'draw',id:ev.pointerId,pen:ev.pointerType==='pen',...g};try{stage.setPointerCapture(ev.pointerId)}catch(z){}return}}}
  G={k:'pan',id:ev.pointerId,tx:V.tx,ty:V.ty}});
 stage.addEventListener('pointermove',ev=>{const p=P.get(ev.pointerId);if(!p)return;p.x=ev.clientX;p.y=ev.clientY;if(!G)return;
  if(G.k==='pinch'){const t=[...P.values()].filter(p=>p.type==='touch');if(t.length<2)return;const r=stage.getBoundingClientRect(),d=Math.hypot(t[0].x-t[1].x,t[0].y-t[1].y),cx=(t[0].x+t[1].x)/2-r.left,cy=(t[0].y+t[1].y)/2-r.top;V.tx+=cx-G.cx;V.ty+=cy-G.cy;G.cx=cx;G.cy=cy;zoomAt(G.z*d/G.d,cx,cy);return}

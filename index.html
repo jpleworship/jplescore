@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#131316" media="(prefers-color-scheme: dark)"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="제이플스코어"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="app.css"></head><body>
+<style>
+#intro{position:fixed;inset:0;z-index:99;background:#000;display:grid;place-items:center;overflow:hidden;animation:iOut .24s .98s ease-in forwards}
+#intro .lg{position:relative;width:min(46vw,64vh);aspect-ratio:3.472;animation:iPush 1.25s cubic-bezier(.2,.7,.2,1) both}
+#intro .lg i{position:absolute;inset:0;background:#fff;-webkit-mask:url(logo.png) center/100% 100% no-repeat;mask:url(logo.png) center/100% 100% no-repeat;clip-path:inset(-20% var(--r) -20% var(--l));opacity:0;animation:iIn .36s cubic-bezier(.16,.9,.2,1) var(--d) forwards}
+#intro .lg i.dt{clip-path:inset(0 65.4% 73% 24%);animation:iDrop .36s cubic-bezier(.3,1.6,.5,1) .02s forwards}
+#intro .lg i.nd{clip-path:polygon(24% 27%,34.7% 27%,34.7% 0,55.8% 0,55.8% 100%,24% 100%)}
+#intro .lg i.sh{clip-path:none;opacity:1;background:linear-gradient(105deg,transparent 42%,#7fd4ff 48%,#fff 50%,#ff8fb3 52%,transparent 58%) 120% 0/300% 100% no-repeat;animation:iShine .42s ease-in-out .56s forwards}
+#intro .sk{position:absolute;left:-10vw;height:.5vh;background:#fff;opacity:0;transform-origin:left;transform:scaleX(0) skewX(-12deg);animation:iStreak .46s cubic-bezier(.7,0,.2,1) var(--d) forwards}
+#intro b{position:absolute;left:0;right:0;top:calc(50% + min(11vw,15vh));text-align:center;color:#fff;font:500 clamp(12px,1.7vw,18px) Pretendard,sans-serif;letter-spacing:.7em;text-indent:.7em;opacity:0;animation:iFd .3s .52s forwards}
+@keyframes iOut{to{opacity:0;visibility:hidden;transform:scale(1.06)}}@keyframes iIn{0%{opacity:0;transform:translateX(-35%) skewX(-18deg)}60%{opacity:1}100%{opacity:1;transform:none}}@keyframes iDrop{0%{opacity:0;transform:translateY(-60%)}100%{opacity:1;transform:none}}@keyframes iShine{to{background-position:-20% 0}}@keyframes iStreak{0%{transform:scaleX(0) skewX(-12deg);opacity:1}55%{transform:scaleX(1) skewX(-12deg);opacity:1}100%{transform:scaleX(1) translateX(120vw) skewX(-12deg);opacity:0}}@keyframes iPush{from{transform:scale(.94)}to{transform:scale(1.03)}}@keyframes iFd{to{opacity:.85}}
+@media(prefers-reduced-motion:reduce){#intro .lg,#intro .lg i,#intro b{animation:none!important;opacity:1}#intro .sk,#intro .lg i.sh{display:none}}
+</style>
+<div id="intro" aria-hidden="true"><div class="sk" style="top:44%;width:70vw;--d:0s"></div><div class="sk" style="top:57%;width:50vw;height:.25vh;--d:.08s"></div><div class="lg"><i style="--l:-20%;--r:77%;--d:.04s"></i><i class="dt"></i><i class="nd" style="--d:.12s"></i><i style="--l:55.8%;--r:25%;--d:.18s"></i><i style="--l:75.2%;--r:-20%;--d:.24s"></i><i class="sh"></i></div><b>제이플스코어</b></div>
+<script>/* 처음 켰을 때만. 다른 앱에 다녀오거나 새로 고칠 때는 안 나옴 */(()=>{const el=document.getElementById('intro');let on=true;try{on=!sessionStorage.getItem('jplescore.in');sessionStorage.setItem('jplescore.in','1')}catch(e){}if(!on){el.remove();return}const f=()=>el.remove();el.onclick=f;el.addEventListener('animationend',e=>{if(e.target===el)f()});setTimeout(f,1900)})()</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-music" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /> <path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /> <path d="M9 17v-13h10v13" /> <path d="M9 8h10" /></symbol>
 <symbol id="i-playlist" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M11 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" /> <path d="M17 17v-13h4" /> <path d="M13 5h-10" /> <path d="M3 9l10 0" /> <path d="M9 13h-6" /></symbol>
@@ -71,6 +85,7 @@
 <symbol id="i-file-export" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M11.5 21h-4.5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v5m-5 6h7m-3 -3l3 3l-3 3" /></symbol>
 <symbol id="i-files" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M15 3v4a1 1 0 0 0 1 1h4" /> <path d="M18 17h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h4l5 5v7a2 2 0 0 1 -2 2" /> <path d="M16 17v2a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h2" /></symbol>
 <symbol id="i-note" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M13 20l7 -7" /> <path d="M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7" /></symbol>
+<symbol id="i-arrows-move" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M18 9l3 3l-3 3" /> <path d="M15 12h6" /> <path d="M6 9l-3 3l3 3" /> <path d="M3 12h6" /> <path d="M9 18l3 3l3 -3" /> <path d="M12 15v6" /> <path d="M15 6l-3 -3l-3 3" /> <path d="M12 3v6" /></symbol>
 <symbol id="i-minus" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M5 12l14 0" /></symbol>
 </svg>
 <main id="home">
@@ -82,7 +97,7 @@
  <div id="ban" hidden></div>
  <div id="list"></div>
  <div id="pickbar" hidden></div>
- <div class="foot"><button class="hh" id="bDon"><svg class="i"><use href="#i-heart"/></svg>후원하기</button><span class="mot">경기북부 지역을 섬기며 예배를 세우는 제이플워십</span><span class="mk">제작 주찬양</span><button id="bVer">v0.6</button></div>
+ <div class="foot"><button class="hh" id="bDon"><svg class="i"><use href="#i-heart"/></svg>후원하기</button><span class="mot">경기북부 지역을 섬기며 예배를 세우는 제이플워십</span><span class="mk">제작 주찬양</span><button id="bVer">v0.7</button></div>
 </main>
 <section id="view" hidden>
  <div class="vt" id="vt"></div><div id="toolbar"></div>
@@ -91,5 +106,5 @@
 </section>
 <input type="file" id="fIn" multiple hidden accept="application/pdf,image/*,.pdf,.zip,.txt,.cho,.pro,.chopro">
 <div id="toast" role="status"></div>
-<script src="lib/fflate.js"></script><script src="js/store.js"></script><script src="js/notation.js"></script><script src="js/chords.js"></script><script src="js/scores.js"></script><script src="js/viewer.js"></script><script src="js/tools.js"></script><script src="js/app.js"></script><script src="js/pages.js"></script><script src="js/sets.js"></script><script src="js/library.js"></script>
+<script src="lib/fflate.js"></script><script src="js/store.js"></script><script src="js/hand.js"></script><script src="js/notation.js"></script><script src="js/chords.js"></script><script src="js/scores.js"></script><script src="js/viewer.js"></script><script src="js/tools.js"></script><script src="js/app.js"></script><script src="js/pages.js"></script><script src="js/sets.js"></script><script src="js/library.js"></script>
 </body></html>

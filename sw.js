@@ -1,6 +1,6 @@
 /* 제이플스코어 오프라인 — 앱 파일만 저장. 악보는 다루지 않음 */
-const V='jplescore-28675cf9ef30';
-const FILES=["app.css", "fonts/PretendardVariable.woff2", "fonts/bravura.woff2", "fonts/tinos-latin-700-normal.woff2", "icon.png", "icon512.png", "index.html", "js/app.js", "js/chords.js", "js/library.js", "js/notation.js", "js/pages.js", "js/scores.js", "js/sets.js", "js/store.js", "js/tools.js", "js/viewer.js", "lib/cmaps.json", "lib/fflate.js", "lib/pdf-lib.min.js", "lib/pdf.min.mjs", "lib/pdf.worker.min.mjs", "logo.png", "manifest.webmanifest"];
+const V='jplescore-77fe3b50489e';
+const FILES=["app.css", "fonts/PretendardVariable.woff2", "fonts/bravura.woff2", "fonts/tinos-latin-700-normal.woff2", "icon.png", "icon512.png", "index.html", "js/app.js", "js/chords.js", "js/hand.js", "js/library.js", "js/notation.js", "js/pages.js", "js/scores.js", "js/sets.js", "js/store.js", "js/tools.js", "js/viewer.js", "lib/cmaps.json", "lib/fflate.js", "lib/pdf-lib.min.js", "lib/pdf.min.mjs", "lib/pdf.worker.min.mjs", "logo.png", "manifest.webmanifest"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>Promise.all(FILES.map(async f=>{const r=await fetch(f,{cache:'reload'});if(!r.ok)throw Error(f);await c.put(f,r)}))).then(()=>{})));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('jplescore-')&&n!==V).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('message',e=>{if(e.data==='SKIP')self.skipWaiting()});
