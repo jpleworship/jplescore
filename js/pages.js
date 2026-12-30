@@ -1,8 +1,8 @@
 /* PDF 만들기 · 쪽 재배열과 합치기 · 악보 위 작은 오선 · 필기 고르기 */
 let plP=null;const pdfMake=()=>plP||(plP=new Promise((r,j)=>{const s=document.createElement('script');s.src='lib/pdf-lib.min.js';s.onload=()=>r(window.PDFLib);s.onerror=()=>{plP=null;j(Error('lib'))};document.head.append(s)}));
 const listOf=(sc,key='')=>{const n=sc.kind==='chord'?CH.layout(sc,key||sc.key).length:sc.pages;return Array.from({length:n},(_,p)=>({s:sc.id,p,key}))};
-const setScores=set=>[...new Set(set.items.map(i=>byId(i.s)).filter(Boolean))];
-const setPages=set=>set.items.flatMap(i=>{const s=byId(i.s);return s?listOf(s,s.kind==='chord'?i.key||'':''):[]});
+const setScores=set=>[...new Set(ordItems(set).map(i=>byId(i.s)))];
+const setPages=set=>ordItems(set).flatMap(i=>{const s=byId(i.s);return s?listOf(s,s.kind==='chord'?i.key||'':''):[]});
 const cPng=c=>new Promise(r=>c.toBlob(async b=>r(await b.arrayBuffer()),'image/png'));
 async function inkCanvas(id,p,w,ratio){
  const n=await notesOf(id),L=n.layers.map((l,i)=>[l,i]).filter(([l])=>l.on&&(l.pages[p]||[]).length);
@@ -11,7 +11,8 @@ async function inkCanvas(id,p,w,ratio){
  L.forEach(([l,i])=>l.pages[p].forEach(o=>drawItem(x,w,o,o.t==='h'?null:LAYC[i%4])));(n.pages[p]||[]).forEach(o=>drawItem(x,w,o));return c}
 
 /* 쪽 목록 → PDF. 원본 PDF 쪽은 선명한 그대로 옮김 */
-async function toPdf(list,{ink=true,title=''}={}){
+const viewCut=(b,a,c)=>{const W=b.width,H=b.height;return a===90?[b.x+c.t*W,b.y+c.l*H,W*(1-c.t-c.b),H*(1-c.l-c.r)]:a===180?[b.x+c.r*W,b.y+c.t*H,W*(1-c.l-c.r),H*(1-c.t-c.b)]:a===270?[b.x+c.b*W,b.y+c.r*H,W*(1-c.t-c.b),H*(1-c.l-c.r)]:[b.x+c.l*W,b.y+c.b*H,W*(1-c.l-c.r),H*(1-c.t-c.b)]};
+async function toPdf(list,{ink=true,title='',cut=true}={}){
  const{PDFDocument,degrees}=await pdfMake(),out=await PDFDocument.create();if(title)out.setTitle(title);
  const cp={},at={};
  for(const q of list){const sc=byId(q.s);if(sc.kind!=='pdf'||sc.id in cp)continue;
@@ -22,16 +23,17 @@ async function toPdf(list,{ink=true,title=''}={}){
    if(sc.kind==='img'){const f=await DB.get('files',sc.id);im=await out.embedJpg(f.data[q.p].slice(0))}
    else{const h=await handle(sc,q.key),c=document.createElement('canvas');c.width=2000;c.height=Math.round(2000*h.ratio(q.p));await h.draw(c,q.p,2000);im=await out.embedPng(await cPng(c));c.width=0}
    pg.drawImage(im,{x:0,y:0,width:W,height:W*r})}
+  const b=pg.getCropBox(),a=((pg.getRotation().angle%360)+360)%360,sw=a%180;if(cut&&sc.cut?.[q.p])pg.setCropBox(...viewCut(b,a,sc.cut[q.p]));
   if(!ink)continue;const c=await inkCanvas(sc.id,q.p,1800,r);if(!c)continue;
   const im=await out.embedPng(await cPng(c));c.width=0;
-  const b=pg.getCropBox(),a=((pg.getRotation().angle%360)+360)%360,sw=a%180;
   const o=a===90?{x:b.x+b.width,y:b.y}:a===180?{x:b.x+b.width,y:b.y+b.height}:a===270?{x:b.x,y:b.y+b.height}:{x:b.x,y:b.y};
   pg.drawImage(im,{...o,width:sw?b.height:b.width,height:sw?b.width:b.height,rotate:degrees(a)})}
  return out.save()}
 
 /* 여러 쪽을 악보 하나로. 필기는 고칠 수 있는 상태로 옮김 */
 async function mergeNew(list,title,into){
- const bytes=await toPdf(list,{ink:false,title}),buf=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),pages={},lay={};
+ const cut={};list.forEach((q,i)=>{const k=byId(q.s)?.cut?.[q.p];if(k)cut[i]=k});
+ const bytes=await toPdf(list,{ink:false,title,cut:false}),buf=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),pages={},lay={};
  for(let i=0;i<list.length;i++){const n=await notesOf(list[i].s),p=list[i].p;
   if((n.pages[p]||[]).length)pages[i]=clone(n.pages[p]);
   n.layers.forEach(l=>{if((l.pages[p]||[]).length){lay[l.name]=lay[l.name]||{name:l.name,on:l.on,pages:{}};lay[l.name].pages[i]=clone(l.pages[p])}})}
@@ -39,6 +41,7 @@ async function mergeNew(list,title,into){
  const tmp=await addPdf(buf,{title,...(one?{artist:one.artist,genre:one.genre,tag:one.tag,key:one.key,bpm:one.bpm,time:one.time}:{})});let res=tmp;
  if(into){const f=await DB.get('files',tmp.id);await DB.put('files',{id:into.id,data:f.data});Object.assign(into,{kind:'pdf',pages:tmp.pages,ratios:tmp.ratios,hash:tmp.hash,th:tmp.th,title});delete into.crops;
   await DB.del('files',tmp.id);await DB.del('scores',tmp.id);SC=SC.filter(s=>s!==tmp);drop(into.id);drop(tmp.id);await DB.put('scores',into);res=into}
+ if(into&&!Object.keys(cut).length)delete res.cut;if(Object.keys(cut).length){res.cut=cut;await DB.put('scores',res)}
  const n={id:res.id,pages,layers:Object.values(lay)};V.notes[res.id]=n;await DB.put('notes',n);return res}
 
 /* 쪽 재배열 창 */
@@ -100,7 +103,7 @@ function miniDown(e,ev,n,pt,L,save){
  clearTimeout(miT);if(INK.mini&&INK.mini.o!==o)flushMini();
  const T=q=>{const[a,b]=pt(q);return[(a-o.x)/o.w*1000,(b-o.y)/o.w*1000]},S=[T(ev)],pg=[[x*1000,y*1000]],c=e.n.getContext('2d');e.pend=e.pend||[];
  return{move(a){for(const q of a){S.push(T(q));const k=pt(q);pg.push([k[0]*1000,k[1]*1000])}pendDraw(c,e.n.width,pg.slice(-(a.length+3)))},
-  up(){INK.mini=INK.mini||{o,e,n,st:[]};INK.mini.st.push(S);e.pend.push(pg);undoBtns();miT=setTimeout(flushMini,800)},
+  up(){INK.mini=INK.mini||{o,e,n,st:[]};INK.mini.st.push(S);e.pend.push(pg);undoBtns();miT=setTimeout(flushMini,NT.waitFor(o.doc,INK.mini.st))},
   cancel(){drawNotes(e);if(INK.mini)miT=setTimeout(flushMini,800)}}}
 
 /* ---- 필기 고르기: 옮기기 · 크기 ---- */
@@ -129,3 +132,17 @@ function selDown(e,ev,n,pt,L,save){
  return{move(a){const[u,w]=pt(a[a.length-1]),dx=u-x,dy=w-y;if(!mv&&Math.hypot(dx,dy)<.006)return;if(!mv){pushHist();mv=1}
    if(o.p)o.p=z.p.map((q,i)=>i%3===0?q+dx:i%3===1?q+dy:q);else{o.x=z.x+dx;o.y=z.y+dy}drawNotes(e)},
   up(){if(mv)save()},cancel(){if(mv)save()}}}
+
+/* ---- 자르기: 끌어서 보이는 부분 정하기 (원본은 그대로) ---- */
+async function cropDlg(sc,p0=0){let p=p0,r;const cut=clone(sc.cut||{}),N=sc.kind==='chord'?1:sc.pages,Z={l:0,t:0,r:0,b:0};
+ const m=modal('자르기',`<div class="crw"><div id="crB"><canvas id="crC"></canvas><div class="crm"><div id="crM"></div></div><div id="crR">${['nw','n','ne','e','se','s','sw','w'].map(k=>`<i data-k="${k}"></i>`).join('')}</div></div></div><div class="crn"><button class="ib" id="crP" aria-label="이전 쪽">${I('chevron-left')}</button><b id="crN"></b><button class="ib" id="crX" aria-label="다음 쪽">${I('chevron-right')}</button><span class="sp"></span><button class="btn" id="crA">여백 자동</button><button class="btn" id="crO">원래대로</button></div>`,{cls:'lg',foot:`${N>1?'<label class="cra"><input type="checkbox" id="crE">모든 쪽을 똑같이</label>':''}<button class="btn pri" id="crS">적용</button>`});
+ const B=m.$('#crB'),R=m.$('#crR'),C=m.$('#crC');const put=()=>[R,m.$('#crM')].forEach(e=>Object.assign(e.style,{left:r.l*100+'%',top:r.t*100+'%',right:r.r*100+'%',bottom:r.b*100+'%'}));
+ const same=c=>c.l+c.t+c.r+c.b<.004,keep=()=>{if(same(r))delete cut[p];else cut[p]={...r}};
+ const load=async()=>{r={...(cut[p]||Z)};put();m.$('#crN').textContent=`${p+1} / ${N}쪽`;m.$('#crP').disabled=!p;m.$('#crX').disabled=p>=N-1;const h=await handle(sc),k=h.ratio(p),W=m.$('.crw'),w=Math.min(W.clientWidth-48,(W.clientHeight-48)/k);B.style.width=w+'px';B.style.height=w*k+'px';const my=p,c=document.createElement('canvas');c.width=Math.round(w*Math.min(2,devicePixelRatio||1));c.height=Math.round(c.width*k);await h.draw(c,p,c.width);if(my!==p)return;C.width=c.width;C.height=c.height;C.getContext('2d').drawImage(c,0,0)};
+ R.onpointerdown=e=>{e.preventDefault();const k=e.target.dataset.k||'m',b=B.getBoundingClientRect(),x=e.clientX,y=e.clientY,o={...r},M=.12;try{R.setPointerCapture(e.pointerId)}catch(z){}R.onpointermove=q=>{const dx=(q.clientX-x)/b.width,dy=(q.clientY-y)/b.height;if(k==='m'){const a=clamp(dx,-o.l,o.r),c=clamp(dy,-o.t,o.b);r={l:o.l+a,r:o.r-a,t:o.t+c,b:o.b-c}}else{if(k.includes('w'))r.l=clamp(o.l+dx,0,1-o.r-M);if(k.includes('e'))r.r=clamp(o.r-dx,0,1-o.l-M);if(k.includes('n'))r.t=clamp(o.t+dy,0,1-o.b-M);if(k.includes('s'))r.b=clamp(o.b-dy,0,1-o.t-M)}put()};R.onpointerup=R.onpointercancel=()=>{R.onpointermove=null}};
+ const go=d=>{keep();p+=d;load()};m.$('#crP').onclick=()=>go(-1);m.$('#crX').onclick=()=>go(1);m.$('#crO').onclick=()=>{r={...Z};put()};m.$('#crA').onclick=async()=>{r={...await autoCrop(sc,p)};put()};
+ m.$('#crS').onclick=async()=>{keep();if(m.$('#crE')?.checked)for(let i=0;i<N;i++){if(same(r))delete cut[i];else cut[i]={...r}}if(Object.keys(cut).length)sc.cut=cut;else delete sc.cut;await DB.put('scores',sc);m.close();if(V.on){clearEls();show()}toast(sc.cut?'잘랐어요. 원본은 그대로 있어서 언제든 되돌릴 수 있어요':'원래 크기로 돌렸어요')};requestAnimationFrame(load)}
+/* 쪽 → 그림 파일 (자르기 · 필기 반영) */
+async function toPics(list,ink){const out=[];for(let i=0;i<list.length;i++){const q=list[i],sc=byId(q.s),h=await handle(sc,q.key),w=1800,k=h.ratio(q.p),c=document.createElement('canvas');c.width=w;c.height=Math.round(w*k);await h.draw(c,q.p,w);if(ink){const n=await inkCanvas(q.s,q.p,w,k);if(n){const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.drawImage(n,0,0)}}let o=c;const u=sc.cut?.[q.p];if(u){o=document.createElement('canvas');o.width=Math.round(w*(1-u.l-u.r));o.height=Math.round(c.height*(1-u.t-u.b));o.getContext('2d').drawImage(c,-u.l*w,-u.t*c.height)}
+  const b=await new Promise(r=>o.toBlob(r,'image/jpeg',.92));out.push(new File([b],`${sc.title.replace(/[\\/:*?"<>|#&]/g,' ')} ${q.p+1}.jpg`,{type:'image/jpeg'}));c.width=o.width=0}return out}
+const rangeOf=(t,n)=>{if(!t.trim())return null;const o=[];for(const k of t.split(',')){const m=/^\s*(\d+)\s*(?:[-~]\s*(\d+))?\s*$/.exec(k);if(!m)return[];const a=+m[1],b=+(m[2]||m[1]);for(let i=Math.min(a,b);i<=Math.max(a,b)&&i<=n;i++)if(i>0)o.push(i-1)}return o};

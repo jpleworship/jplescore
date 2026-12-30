@@ -3,7 +3,7 @@ let SC=[],SETS=[];const byId=id=>SC.find(s=>s.id===id);
 let pdfP=null;const pdfLib=()=>pdfP||(pdfP=import(new URL('lib/pdf.min.mjs',document.baseURI).href).then(async L=>{
   const src=new URL('lib/pdf.worker.min.mjs',document.baseURI).href;try{L.GlobalWorkerOptions.workerPort=new Worker(src,{type:'module'})}catch(e){L.GlobalWorkerOptions.workerSrc=src}
   let cm=null;L.KCMap=class{async fetch({name}){cm=cm||await fetch('lib/cmaps.json').then(r=>r.json());if(!cm[name])throw Error('cmap '+name);return{cMapData:Uint8Array.from(atob(cm[name]),c=>c.charCodeAt(0)),isCompressed:true}}};return L}).catch(e=>{pdfP=null;throw e}));
-const openPdf=async buf=>{const L=await pdfLib();return L.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false,CMapReaderFactory:L.KCMap,cMapUrl:'x/',cMapPacked:true}).promise};
+const openPdf=async(buf,o={})=>{const L=await pdfLib();const t=L.getDocument({password:o.pw||undefined,data:new Uint8Array(buf.slice(0)),isEvalSupported:false,CMapReaderFactory:L.KCMap,cMapUrl:'x/',cMapPacked:true});if(o.ask)t.onPassword=(up,why)=>{let ok=false;const m=modal('잠긴 PDF예요',`<label class="f">PDF 열기 암호<input id="pwI" type="password" autocomplete="off"></label><p class="hint">${why===2?'암호가 맞지 않아요. 다시 넣어 주세요.':'파일을 보낸 사람에게 받은 암호를 넣어 주세요. 이 기기에만 저장돼요.'}</p>`,{cls:'sm',foot:'<button class="btn pri" id="pwO">열기</button>',onclose:()=>{if(!ok)t.destroy()}});m.$('#pwO').onclick=()=>{o.pw=m.$('#pwI').value;ok=true;m.close();up(o.pw)}};return t.promise};
 const HC=new Map(); // 열린 자료
 async function handle(sc,key){const k=sc.id+(sc.kind==='chord'?'|'+(key||''):'');if(HC.has(k)){const v=HC.get(k);HC.delete(k);HC.set(k,v);return v}
  const p=(async()=>{
@@ -11,7 +11,7 @@ async function handle(sc,key){const k=sc.id+(sc.kind==='chord'?'|'+(key||''):'')
   if(sc.kind==='paper')return{ratio:()=>1.414,draw:(c,i,w)=>{const x=c.getContext('2d');x.setTransform(w/1000,0,0,w/1000,0,0);x.fillStyle='#fff';x.fillRect(0,0,1000,1414);if(!i){x.fillStyle='#111';x.font='800 32px Pretendard,sans-serif';x.fillText(sc.title,64,80,870)}}};
   if(sc.kind==='chord'){const pg=CH.layout(sc,key);return{n:pg.length,ratio:()=>1.414,draw:(c,i,w)=>{const x=c.getContext('2d');x.setTransform(w/1000,0,0,w/1000,0,0);x.fillStyle='#fff';x.fillRect(0,0,1000,1414);CH.draw(x,pg,i)}}}
   const f=await DB.get('files',sc.id);if(!f)return{none:1,ratio:()=>1.414,draw:(c,i,w)=>{const x=c.getContext('2d');x.setTransform(w/1000,0,0,w/1000,0,0);x.fillStyle='#fff';x.fillRect(0,0,1000,1414);x.fillStyle='#777';x.textAlign='center';x.font='700 34px Pretendard';x.fillText('악보 파일이 없어요',500,640);x.font='500 24px Pretendard';x.fillText('목록의 ⋯ 메뉴에서 [악보 파일 넣기]를 눌러 주세요',500,690)}};
-  if(sc.kind==='pdf'){const d=await openPdf(f.data[0]),R={};return{pdf:d,ratio:i=>sc.ratios?.[i]||1.414,draw:async(c,i,w)=>{const pg=await d.getPage(i+1),v=pg.getViewport({scale:1});const cv=pg.getViewport({scale:w/v.width});await pg.render({canvasContext:c.getContext('2d'),viewport:cv,background:'#fff'}).promise}}}
+  if(sc.kind==='pdf'){const d=await openPdf(f.data[0],{pw:sc.pw});return{pdf:d,ratio:i=>sc.ratios?.[i]||1.414,draw:async(c,i,w)=>{const pg=await d.getPage(i+1),v=pg.getViewport({scale:1});const cv=pg.getViewport({scale:w/v.width});await pg.render({canvasContext:c.getContext('2d'),viewport:cv,background:'#fff'}).promise}}}
   const im=[];return{ratio:i=>sc.ratios?.[i]||1.414,draw:async(c,i,w)=>{if(!im[i]){im.length>4&&im.forEach((_,k)=>delete im[k]);im[i]=await loadImg(new Blob([f.data[i]],{type:'image/jpeg'}))}const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im[i],0,0,c.width,c.height)}}
  })();HC.set(k,p);p.catch(()=>HC.delete(k));while(HC.size>8){const[o,v]=HC.entries().next().value;HC.delete(o);v.then(h=>h.pdf&&h.pdf.destroy()).catch(()=>{})}return p}
 const drop=id=>{for(const k of[...HC.keys()])if(k.split('|')[0]===id)HC.delete(k)};
@@ -20,8 +20,8 @@ async function thumb(sc){try{const h=await handle(sc),w=300,c=document.createEle
 const saveScore=async(sc,t=true)=>{if(t)await thumb(sc);sc.up=Date.now();await DB.put('scores',sc);if(!byId(sc.id))SC.push(sc)};
 const base=(o)=>({id:uid('s'),title:'',artist:'',genre:'',key:'',bpm:0,time:'4/4',tag:'',at:Date.now(),pages:1,...o});
 const nameOf=f=>f.name.replace(/\.[^.]+$/,'').normalize('NFC');
-async function addPdf(buf,meta){const d=await openPdf(buf),ratios=[];for(let i=1;i<=d.numPages;i++){const v=(await d.getPage(i)).getViewport({scale:1});ratios.push(v.height/v.width)}
- const sc=base({kind:'pdf',pages:d.numPages,ratios,hash:await sha(buf),...meta});await DB.put('files',{id:sc.id,data:[buf]});d.destroy();await saveScore(sc);return sc}
+async function addPdf(buf,meta){const o={ask:1},d=await openPdf(buf,o),ratios=[];for(let i=1;i<=d.numPages;i++){const v=(await d.getPage(i)).getViewport({scale:1});ratios.push(v.height/v.width)}
+ const sc=base({kind:'pdf',pages:d.numPages,ratios,hash:await sha(buf),...(o.pw?{pw:o.pw}:{}),...meta});await DB.put('files',{id:sc.id,data:[buf]});d.destroy();await saveScore(sc);return sc}
 function whiten(x,w,h){ // 사진 배경을 스캔처럼 하얗게
  const s=document.createElement('canvas'),k=24;s.width=Math.max(2,w/k|0);s.height=Math.max(2,h/k|0);const y=s.getContext('2d',{willReadFrequently:true});y.drawImage(x.canvas,0,0,s.width,s.height);const q=y.getImageData(0,0,s.width,s.height),W=s.width,H=s.height,g=new Float32Array(W*H);
  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const v=[];for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){const m=clamp(j+b,0,H-1)*W+clamp(i+a,0,W-1);v.push((q.data[m*4]+q.data[m*4+1]+q.data[m*4+2])/3)}v.sort((a,b)=>b-a);g[j*W+i]=v[3]}
@@ -48,4 +48,4 @@ async function seed(){if(SC.length||localStorage.getItem(LS+'seed'))return;try{l
  M.forEach((sys,s)=>{let x=200;sys.forEach((m,mi)=>{if(m==='END')return;m.split(',').reduce((a,t)=>{/^[A-D]\d /.test(t)||/^[A-G][45] /.test(t)?a.push(t):a[a.length-1]+=','+t;return a},[]).forEach(t=>{t=t.replace('|','');const[n,d,l,ch]=t.split(' ');doc.items.push({id:NT.nid(),t:'n',p:0,s,x,d:parseInt(d),dot:/\./.test(d)?1:0,ps:[{pos:P[n]}]});if(l&&l!=='_')doc.items.push({id:NT.nid(),t:'l',p:0,s,x,v:l});if(ch&&ch!=='_')doc.items.push({id:NT.nid(),t:'c',p:0,s,x,v:ch});x+=40});const last=s===3&&sys[mi+1]==='END';doc.items.push({id:NT.nid(),t:'b',p:0,s,x,k:last?'|]':'|'});x+=20})});
  const tie=doc.items.filter(i=>i.t==='n'&&i.s===1&&i.dot)[0];if(tie)tie.tie=1;
  NT.tidy(doc);const m=base({id:'ex-staff',kind:'staff',ex:1,title:'Amazing Grace 멜로디',artist:'예시 오선지',key:'G',bpm:76,time:'3/4',doc});await saveScore(m);
- const st={id:'ex-set',title:'예시 세트리스트',date:'',items:[{s:c.id},{s:m.id}],at:Date.now()};await DB.put('sets',st);SETS.push(st)}
+ const st={id:'ex-set',title:'예시 연주목록',date:'',items:[{s:c.id},{s:m.id}],at:Date.now()};await DB.put('sets',st);SETS.push(st)}

@@ -14,6 +14,13 @@ let SET={...DEFS};try{SET={...DEFS,...JSON.parse(localStorage.getItem(LS+'set')|
 const saveSet=()=>{try{localStorage.setItem(LS+'set',JSON.stringify(SET))}catch(e){}};
 let toastT;function toast(m,act,fn){const t=$('toast');t.textContent=m;if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{t.classList.remove('on');fn()};t.append(b)}t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),act?6000:2800)}
 let dl=null;const inFrame=!!(window.claude&&window.claude.use);if(inFrame)window.claude.use('downloads').then(d=>dl=d).catch(()=>{});
+/* 보내기: 기기의 공유 창(카톡 · 메시지 · 파일에 저장)을 엶 */
+const canSend=f=>!inFrame&&!!navigator.canShare&&navigator.canShare({files:f});
+async function sendFiles(files,label){files=files.map(f=>new File([f],f.name.normalize('NFC').replace(/[\\/:*?"<>|#&]/g,' ').trim(),{type:f.type}));
+ if(!canSend(files)){for(const f of files){if(!await saveFile(f.name,f))return false;if(files.length>1)await new Promise(r=>setTimeout(r,400))}return true}
+ const ios=/iP(ad|hone|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ return new Promise(r=>{let v=false;const m=modal('보낼 준비가 됐어요',`<p><b>${esc(label||files[0].name)}</b>${files.length>1?`<br><span class="hint">그림 ${files.length}장</span>`:''}</p><button class="btn pri" id="sdG" style="width:100%;min-height:54px">${I('share')}카톡 · 메시지로 보내기</button>${ios?'<p class="hint" style="margin:12px 0 0">이어서 나오는 창에서 카카오톡, 메시지, AirDrop, [파일에 저장]을 고를 수 있어요.</p>':`<button class="btn" id="sdS" style="width:100%;margin-top:8px">${I('download')}이 기기에 저장</button>`}`,{cls:'sm',onclose:()=>r(v)});
+  m.$('#sdG').onclick=async()=>{try{await navigator.share({files});v=true;m.close()}catch(e){if(e.name!=='AbortError')toast('공유 창을 열지 못했어요')}};if(m.$('#sdS'))m.$('#sdS').onclick=()=>{for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000)}v=true;m.close()}})}
 async function saveFile(name,blob){name=name.replace(/[\\/:*?"<>|#&]/g,' ').trim();
  if(inFrame){if(!dl){toast('이 화면에서는 저장이 막혀 있어요. Claude에 로그인한 뒤 열어 주세요');return false}
   try{await dl.save({filename:name,data:blob});return true}catch(e){if(e&&e.code!=='declined')toast('저장하지 못했어요. 브라우저에서 다시 열어 주세요');return false}}
