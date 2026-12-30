@@ -22,8 +22,10 @@ let uid=0;const nid=()=>'i'+Date.now().toString(36)+(uid++).toString(36);
 const dur=i=>4/i.d*(i.dot?1.5:1);
 
 function staves(doc){const t=TPL[doc.tpl]||TPL.lead,out=[];
- for(let s=0;s<t.n;s++)t.st.forEach(([c,dy],k)=>out.push({i:out.length,sys:s,k,top:t.top+s*t.pitch+dy,clef:(c==='tab')?'tab':(t.st.length===1&&doc.clef?doc.clef:c),lines:c==='tab'?6:5}));
+ for(let s=0;s<t.n;s++)t.st.forEach(([c,dy],k)=>out.push({i:out.length,sys:s,k,top:t.top+(doc.oy||0)+s*t.pitch+dy,clef:(c==='tab')?'tab':(t.st.length===1&&doc.clef?doc.clef:c),lines:c==='tab'?6:5}));
  return out}
+/* 빗금 머리는 [빗금]을 골랐을 때만. 손으로 그은 획은 보통 음표로 */
+const sSl=i=>!!(i.ss||(i.sl&&!i.hw));
 const spOf=doc=>doc.sp||(TPL[doc.tpl]||TPL.lead).sp;
 const bare=doc=>doc.clef==='x'&&(TPL[doc.tpl]||TPL.lead).st.length===1;
 function preset(doc,p){if(!/^bars/.test(doc.tpl))return doc;const t=TPL[doc.tpl],nb=t.nb||4;for(let s=0;s<t.n;s++){const a=bare(doc)&&!doc.key&&!doc.time?X0:startX(doc,p,s)-10;for(let i=1;i<=nb;i++)doc.items.push({id:nid(),t:'b',p,s,x:i===nb?X1:a+(X1-a)*i/nb,k:'|'})}return doc}
@@ -31,18 +33,18 @@ function startX(doc,p,sys){const sp=spOf(doc);return X0+sp*((bare(doc)?.3:3.6)+M
 const diaOf=(clef,pos)=>CLEF[clef].top-pos;
 
 /* ---------- 그리기 ---------- */
-function stemDir(it){if(it.sl)return 1;const a=it.ps.map(p=>p.pos),hi=Math.min(...a),lo=Math.max(...a);return (4-hi)>=(lo-4)?-1:1} // 1=위, -1=아래
+function stemDir(it){if(sSl(it))return 1;const a=it.ps.map(p=>p.pos),hi=Math.min(...a),lo=Math.max(...a);return (4-hi)>=(lo-4)?-1:1} // 1=위, -1=아래
 function geom(doc,p){ // 음표별 기둥 끝 좌표 계산(보 포함)
  const sp=spOf(doc),S=staves(doc),g={},grp={};
- for(const it of doc.items){if(it.p!==p||it.t!=='n'||it.d<2||it.ns)continue;const st=S[it.s];if(!st)continue;
+ for(const it of doc.items){if(it.p!==p||it.t!=='n'||it.d<2)continue;const st=S[it.s];if(!st)continue;
   const ys=it.ps.map(q=>st.top+q.pos*sp/2),hi=Math.min(...ys),lo=Math.max(...ys);
   const tu=it.tip?it.tip[1]:null,td=tu===null||(tu>hi-1.2*sp&&tu<lo+1.2*sp)?0:tu<hi?1:-1;g[it.id]={hi,lo,td,dir:td||stemDir(it)};if(it.bm&&it.d>=8)(grp[it.bm]=grp[it.bm]||[]).push(it)}
- const set=(it,dir)=>{const q=g[it.id];q.dir=dir;q.x=dir>0?it.x+1.18*sp-.06*sp:it.x+.06*sp;q.y0=dir>0?q.lo-(it.sl?.8:.17)*sp:q.hi+(it.sl?.8:.17)*sp;if(it.sl)q.x=dir>0?it.x+1.2*sp:it.x+.06*sp;const mid=S[it.s].top+2*sp;
+ const set=(it,dir)=>{const q=g[it.id];q.dir=dir;q.x=dir>0?it.x+1.18*sp-.06*sp:it.x+.06*sp;q.y0=dir>0?q.lo-(sSl(it)?.8:.17)*sp:q.hi+(sSl(it)?.8:.17)*sp;if(sSl(it))q.x=dir>0?it.x+1.2*sp:it.x+.06*sp;const mid=S[it.s].top+2*sp;
   q.y1=q.td===dir?(dir>0?Math.max(q.hi-6*sp,Math.min(q.hi-2.4*sp,it.tip[1])):Math.min(q.lo+6*sp,Math.max(q.lo+2.4*sp,it.tip[1]))):dir>0?Math.min(q.hi-3.5*sp,mid):Math.max(q.lo+3.5*sp,mid)};
  for(const it of doc.items)if(g[it.id])set(it,g[it.id].dir);
  const beams=[];
  for(const k in grp){const a=grp[k].sort((x,y)=>x.x-y.x);if(a.length<2)continue;
-  const mid=S[a[0].s].top+2*sp;let up=0;a.forEach(it=>{const q=g[it.id];up+=(q.hi+q.lo)/2-mid});const tv=a.reduce((n,it)=>n+(g[it.id].td||0),0),dir=tv?Math.sign(tv):up>0||a.some(it=>it.sl)?1:-1;
+  const mid=S[a[0].s].top+2*sp;let up=0;a.forEach(it=>{const q=g[it.id];up+=(q.hi+q.lo)/2-mid});const tv=a.reduce((n,it)=>n+(g[it.id].td||0),0),dir=tv?Math.sign(tv):up>0||a.some(it=>sSl(it))?1:-1;
   a.forEach(it=>set(it,dir));const q0=g[a[0].id],qn=g[a[a.length-1].id];
   let sl=(qn.y1-q0.y1)/(qn.x-q0.x||1);sl=Math.max(-.18,Math.min(.18,sl));let b=q0.y1;
   a.forEach(it=>{const q=g[it.id],need=dir>0?q.hi-2.9*sp:q.lo+2.9*sp,y=b+sl*(q.x-q0.x);if(dir>0&&y>need)b-=y-need;if(dir<0&&y<need)b+=need-y});
@@ -55,7 +57,7 @@ function draw(ctx,doc,p,o={}){
  const F='"Pretendard",sans-serif';
  const gl=(c,x,y,k=1)=>{ctx.font=`${4*sp*k}px Bravura`;ctx.fillText(c,x,y)};
  const ln=(x0,y0,x1,y1,w)=>{ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke()};
- if(p===0){ctx.textAlign='center';ctx.font=`800 34px ${F}`;ctx.fillText(doc.title||'',500,82,820);if(doc.sub){ctx.textAlign='right';ctx.font=`500 17px ${F}`;ctx.fillText(doc.sub,X1,122,500)}
+ if(p===0){ctx.textAlign='center';ctx.font=`800 34px ${F}`;ctx.fillText(doc.title==='새 악보'?'':doc.title||'',500,82,820);if(doc.sub){ctx.textAlign='right';ctx.font=`500 17px ${F}`;ctx.fillText(doc.sub,X1,122,500)}
   ctx.textAlign='left';if(doc.bpm){gl('\uE0A4',X0,122,.62);ln(X0+8.4,121,X0+8.4,99,1.2);ctx.font=`600 17px ${F}`;ctx.fillText('= '+doc.bpm,X0+16,124)}}
  const t=TPL[doc.tpl],ns=t.st.length;
  for(const s of S){
@@ -65,7 +67,7 @@ function draw(ctx,doc,p,o={}){
    const n=Math.abs(doc.key),L=doc.key>0?[0,3,-1,2,5,1,4]:[4,1,5,2,6,3,7],off={g:0,g8:0,f:2,c:1,x:0}[s.clef],k0=s.clef==='x'?.3:3.6;
    for(let i=0;i<n;i++)gl(doc.key>0?'\uE262':'\uE260',X0+sp*(k0+i),s.top+(L[i]+off)*sp/2);
    if(p===0&&s.sys===0&&doc.time){const x=X0+sp*(k0+.3+n);const num=(v,y)=>{const str=String(v).split('').map(d=>String.fromCharCode(0xE080+ +d)).join('');ctx.font=`${4*sp}px Bravura`;ctx.textAlign='center';ctx.fillText(str,x+sp*.9,y);ctx.textAlign='left'};num(doc.time[0],s.top+sp);num(doc.time[1],s.top+3*sp)}}
-  if(ns===1&&s.clef==='x'&&/^(bars|mini1)/.test(doc.tpl))ln(X0,s.top,X0,s.top+4*sp,sp*.14);
+  if(ns===1&&s.clef==='x'&&/^(bars|mini1|lead)/.test(doc.tpl))ln(X0,s.top,X0,s.top+4*sp,sp*.14);
   if(ns>1&&s.k===0){const e=S[s.i+ns-1],bot=e.top+(e.lines-1)*sp;ln(X0,s.top,X0,bot,sp*.16);
    if(doc.tpl==='grand'){const y0=s.top,y1=bot,m=(y0+y1)/2,x=X0-5;ctx.beginPath();ctx.moveTo(x,y0);ctx.bezierCurveTo(x-20,y0+30,x+6,m-30,x-14,m);ctx.bezierCurveTo(x+6,m+30,x-20,y1-30,x,y1);ctx.bezierCurveTo(x-13,y1-30,x+12,m+34,x-14,m);ctx.bezierCurveTo(x+12,m-34,x-13,y0+30,x,y0);ctx.fill()}
    else{ln(X0-7,s.top-3,X0-7,bot+3,sp*.45)}}
@@ -81,7 +83,7 @@ function draw(ctx,doc,p,o={}){
   else if(it.t==='r'){const c={1:'\uE4E3',2:'\uE4E4',4:'\uE4E5',8:'\uE4E6',16:'\uE4E7'}[it.d];gl(c,it.x,s.top+(it.d===1?1:2)*sp);if(it.dot){ctx.beginPath();ctx.arc(it.x+sp*1.7,s.top+1.5*sp,sp*.2,0,7);ctx.fill()}}
   else if(it.t==='n'){const c=it.xh?'\uE0A9':it.d===1?'\uE0A2':it.d===2?'\uE0A3':'\uE0A4',w=it.d===1?1.69:1.18;
    const ps=[...it.ps].sort((a,b)=>b.pos-a.pos);let prev=null,shift=0,ax=0;
-   for(const q of ps){const y=s.top+q.pos*sp/2;if(it.sl){const a=it.x,t=sp*(it.d<4?.5:.42);ctx.beginPath();ctx.moveTo(a,y+.95*sp);ctx.lineTo(a+t,y+.95*sp);ctx.lineTo(a+1.26*sp,y-.95*sp);ctx.lineTo(a+1.26*sp-t,y-.95*sp);ctx.closePath();if(it.d<4){ctx.lineWidth=sp*.16;ctx.stroke()}else ctx.fill();if(it.dot){ctx.beginPath();ctx.arc(it.x+sp*1.75,y-sp/2,sp*.2,0,7);ctx.fill()}continue}shift=(prev!==null&&prev-q.pos===1&&!shift)?1:0;prev=q.pos;const x=it.x+shift*w*sp*.95;gl(c,x,y);
+   for(const q of ps){const y=s.top+q.pos*sp/2;if(sSl(it)){const a=it.x,t=sp*(it.d<4?.5:.42);ctx.beginPath();ctx.moveTo(a,y+.95*sp);ctx.lineTo(a+t,y+.95*sp);ctx.lineTo(a+1.26*sp,y-.95*sp);ctx.lineTo(a+1.26*sp-t,y-.95*sp);ctx.closePath();if(it.d<4){ctx.lineWidth=sp*.16;ctx.stroke()}else ctx.fill();if(it.dot){ctx.beginPath();ctx.arc(it.x+sp*1.75,y-sp/2,sp*.2,0,7);ctx.fill()}continue}shift=(prev!==null&&prev-q.pos===1&&!shift)?1:0;prev=q.pos;const x=it.x+shift*w*sp*.95;gl(c,x,y);
     for(let l=-2;l>=q.pos;l-=2)ln(it.x-sp*.35,s.top+l*sp/2,it.x+(w+.35)*sp,s.top+l*sp/2,sp*.15);
     for(let l=10;l<=q.pos;l+=2)ln(it.x-sp*.35,s.top+l*sp/2,it.x+(w+.35)*sp,s.top+l*sp/2,sp*.15);
     if(q.a){const cc={s:'\uE262',f:'\uE260',n:'\uE261',ss:'\uE263',ff:'\uE264'}[q.a];gl(cc,it.x-sp*(1.25+ax*1.05),y);ax=(ax+1)%2}
@@ -134,7 +136,7 @@ function transpose(doc,to){const from=doc.key;if(from===to)return doc;const L=k=
  let ds=L(to)-L(from),dm=M(to)-M(from);while(dm>6){dm-=12;ds-=7}while(dm<-5){dm+=12;ds+=7}
  if(Math.abs(dm-ds*12/7)>3)ds+=Math.round((dm-ds*12/7)*7/12/7)*7;
  const S=staves(doc),V={s:1,f:-1,n:0,ss:2,ff:-2},N={'1':'s','-1':'f','0':'n','2':'ss','-2':'ff'};
- for(const it of doc.items)if(it.t==='n'&&!it.sl){const c=S[it.s].clef;if(c==='tab')continue;for(const q of it.ps){const l0=mod(diaOf(c,q.pos),7);let rel=null;if(q.a)rel=V[q.a]-keyAlt(from,l0);q.pos-=ds;if(rel!==null){const a=keyAlt(to,mod(diaOf(c,q.pos),7))+rel;q.a=N[Math.max(-2,Math.min(2,a))]}}}
+ for(const it of doc.items)if(it.t==='n'&&!sSl(it)){const c=S[it.s].clef;if(c==='tab')continue;for(const q of it.ps){const l0=mod(diaOf(c,q.pos),7);let rel=null;if(q.a)rel=V[q.a]-keyAlt(from,l0);q.pos-=ds;if(rel!==null){const a=keyAlt(to,mod(diaOf(c,q.pos),7))+rel;q.a=N[Math.max(-2,Math.min(2,a))]}}}
  doc.key=to;return {ds,dm}}
 
 /* ---------- 재생용 음 목록 ---------- */
@@ -142,7 +144,7 @@ function events(doc){const S=staves(doc),nsys=TPL[doc.tpl].n,ms=[];
  for(let p=0;p<doc.pages;p++)for(let y=0;y<nsys;y++){const bars=sysBars(doc,p,S,y),ss=S.filter(s=>s.sys===y&&s.clef!=='tab');
   const n=bars.length+1,M=Array.from({length:n},()=>({ev:[],len:0,rs:0,re:0}));
   for(const s of ss){let bi=0,t=0,acc={};for(const it of seqOf(doc,p,s.i)){while(bars[bi]&&bars[bi].x<it.x){bi++;t=0;acc={}}
-   if(it.t==='n'&&!it.sl&&!it.xh){const mid=it.ps.map(q=>{const d=diaOf(s.clef,q.pos),l=mod(d,7);if(q.a)acc[d]={s:1,f:-1,n:0,ss:2,ff:-2}[q.a];const a=d in acc?acc[d]:keyAlt(doc.key,l);return 12*(Math.floor(d/7)+1)+SEMI[l]+a});M[bi].ev.push({t,d:dur(it),m:mid,id:it.id,p,tie:it.tie})}
+   if(it.t==='n'&&!sSl(it)&&!it.xh){const mid=it.ps.map(q=>{const d=diaOf(s.clef,q.pos),l=mod(d,7);if(q.a)acc[d]={s:1,f:-1,n:0,ss:2,ff:-2}[q.a];const a=d in acc?acc[d]:keyAlt(doc.key,l);return 12*(Math.floor(d/7)+1)+SEMI[l]+a});M[bi].ev.push({t,d:dur(it),m:mid,id:it.id,p,tie:it.tie})}
    t+=dur(it);M[bi].len=Math.max(M[bi].len,t)}}
   bars.forEach((b,i)=>{if(b.k==='|:')M[i+1].rs=1;if(b.k===':|')M[i].re=1});
   ms.push(...M.filter(m=>m.len||m.rs||m.re))}
@@ -343,7 +345,7 @@ function rhythm(doc,p,st,strokes,made){const sp=spOf(doc),done=new Set(),wait=ne
  for(const i of SL.slice()){const k=K[i],r=F.map(j=>K[j]).find(f=>(f.k==='roof'||f.k==='beam')&&k.b.cx>f.b.x0-.35&&k.b.cx<f.b.x1+.35&&k.b.y0<f.b.y0+1&&k.b.y0>f.b.y0-.5&&k.b.y1<(f.legs?Math.max(...f.legs.map(l=>l.foot[1])):f.b.y1+2)+.45);if(r&&!k.strong){k.k='leg';k.legs=[{x:k.b.cx,foot:[k.b.cx,k.b.y1],top:[k.b.cx,k.b.y0],h:k.b.h}];SL.splice(SL.indexOf(i),1);F.push(i)}}
  // 지붕 아래쪽 획은 빗금 머리
  for(const i of F.slice()){const k=K[i];if(k.k==='leg'&&k.b.h<1.7&&F.some(j=>{const f=K[j];return j!==i&&f.legs&&f.k!=='leg'&&k.b.cx>f.b.x0-1&&k.b.cx<f.b.x1+.6&&k.b.y0>Math.max(...f.legs.map(l=>l.foot[1]))-.35})){k.k='slash';F.splice(F.indexOf(i),1);SL.push(i)}}
- for(const i of SL){const k=K[i];if(k.k==='back'){done.delete(i);continue}if(notes().some(o=>o.sl&&Math.abs(nx(o)-k.b.cx)<.4))continue;const it={id:nid(),t:'n',p,s:st.i,x:(k.b.cx-.63)*sp,d:4,ps:[{pos:Math.max(-7,Math.min(15,Math.round(k.b.cy*2)))}],sl:1,ns:1,hw:1,raw:strokes[i],rt:Date.now(),rx:k.b.cx};it.rx0=it.x;
+ for(const i of SL){const k=K[i];if(k.k==='back'){done.delete(i);continue}{const o=notes().find(o=>o.sl&&Math.abs(nx(o)-k.b.cx)<.45);if(o){const z=Math.max(-7,Math.min(15,Math.round(k.b.cy*2)));if(o.ps.every(q=>Math.abs(q.pos-z)>1)){o.ps.push({pos:z});made.push({it:o})}continue}}const it={id:nid(),t:'n',p,s:st.i,x:(k.b.cx-.63)*sp,d:4,ps:[{pos:Math.max(-7,Math.min(15,Math.round(k.b.cy*2)))}],sl:1,ns:1,hw:1,raw:strokes[i],rt:Date.now(),rx:k.b.cx};it.rx0=it.x;
   // 이미 묶인 꼬리 밑에 뒤늦게 그린 빗금은 그 묶음에 넣음
   const gp=notes().find(o=>o.bm&&o.rr&&Date.now()-o.rr[2]<9000&&k.b.cx>o.rr[0]-.85&&k.b.cx<o.rr[1]+.3);if(gp){it.bm=gp.bm;it.d=gp.d;it.rr=gp.rr;delete it.ns;delete it.raw}
   doc.items.push(it);made.push({it})}
@@ -439,5 +441,5 @@ function apply(doc,p,strokes){const sp=spOf(doc),S=staves(doc);const by={};
 /* 그린 채로 남은 것까지 모두 다시 알아보기 */
 function retry(doc){let n=0;for(let p=0;p<doc.pages;p++){const a=doc.items.filter(i=>i.t==='ink'&&i.p===p);if(!a.length)continue;doc.items=doc.items.filter(i=>!a.includes(i));const r=apply(doc,p,a.map(i=>i.pts));n+=r.made.length;keep(doc,p,r.left)}return n}
 function keep(doc,p,left){const S=staves(doc),sp=spOf(doc);left.forEach(s=>{const b=box(s),st=S.reduce((a,z)=>Math.abs(b.cy-z.top-2*sp)<Math.abs(b.cy-a.top-2*sp)?z:a);doc.items.push({id:nid(),t:'ink',p,s:st.i,x:s[0][0],pts:s.map(q=>[+q[0].toFixed(1),+q[1].toFixed(1)])})})}
-root.NT={bare,preset,retry,keep,kindOf,waitFor,PW,PH,X0,X1,TPL,CLEF,staves,spOf,startX,draw,geom,tidy,autoBeam,transpose,events,recognize,apply,nid,dur,box,keyAlt,diaOf,mod};
+root.NT={sSl,bare,preset,retry,keep,kindOf,waitFor,PW,PH,X0,X1,TPL,CLEF,staves,spOf,startX,draw,geom,tidy,autoBeam,transpose,events,recognize,apply,nid,dur,box,keyAlt,diaOf,mod};
 })(typeof window!=='undefined'?window:globalThis);

@@ -52,7 +52,7 @@ function go(d){if(!V.on)return;flushMini();inkSel(null);flushInk();const md=V.md
  if(md==='wide'||V.z>1.02){const H=stage.clientHeight;if(md==='wide'){if(d>0&&V.ext.y1>H+4){V.ty-=H*.8;applyZ();return}if(d<0&&V.ext.y0<-4){V.ty+=H*.8;applyZ();return}}}
  const n=V.list.length;if(SET.half&&md==='one'&&V.mode==='view'){if(d>0){if(V.half){V.half=0;V.i++}else if(V.i<n-1)V.half=1;else return end(1)}else{if(V.half)V.half=0;else if(V.i>0){V.i--;V.half=0}else return end(-1)}show();return}
  const st=md==='two'?2:1,t=V.i+d*st;if(t>=n)return end(1);if(t<0&&V.i===0)return end(-1);jump(Math.max(0,t),d<0&&md==='wide')}
-const end=d=>toast(d>0?'마지막 쪽이에요':'첫 쪽이에요');
+const end=()=>{};
 function jump(i,bottomOf){const o=cur();if(V.mode==='edit'&&V.list[i].s!==o.s)return;V.i=i;V.half=0;if(V.md!=='wide')V.ty=0;V.tx=0;if(V.md==='wide'&&!V.zoomLock)V.ty=bottomOf?-1e6:0;if(V.mode==='view')V.z=1;show();if(cur().k!==o.k){bars();played();if(!$('met')?.hidden)metLoad()}}
 function song(d){const k=cur().k+d,i=V.list.findIndex(x=>x.k===k);if(i>=0)jump(i)}
 /* 위 · 아래 막대 */
@@ -85,8 +85,9 @@ function drawItem(c,w,o,col){const p=o.p;c.save();if(o.t==='h'||o.t==='p'){c.str
   else{if(p.length<4){c.beginPath();c.arc(p[0]*w,p[1]*w,o.w*w/1000*.6,0,7);c.fill()}let px=p[0]*w,py=p[1]*w,mx=px,my=py;for(let i=3;i<p.length;i+=3){const x=p[i]*w,y=p[i+1]*w,nx=(px+x)/2,ny=(py+y)/2;c.lineWidth=o.w*w/1000*(.55+p[i+2]*.9);c.beginPath();c.moveTo(mx,my);c.quadraticCurveTo(px,py,nx,ny);c.stroke();px=x;py=y;mx=nx;my=ny}if(p.length>3){c.beginPath();c.moveTo(mx,my);c.lineTo(px,py);c.stroke()}}}
  else if(o.t==='m'){c.translate(o.x*w,o.y*w);c.scale(o.w*w/1000,o.w*w/1000);NT.draw(c,o.doc,0,{ink:col||'#111'})}
  else if(o.b){const[x,y,a,b]=boxOf(o).map(v=>v*w),k=col||o.c;c.fillStyle='#fff';c.fillRect(x,y,a,b);c.strokeStyle=c.fillStyle=k;c.lineWidth=Math.max(1,o.s*w*.075);c.strokeRect(x,y,a,b);c.textAlign='center';c.textBaseline='alphabetic';c.font=`700 ${o.s*w}px ${BXF}`;c.fillText(o.v,o.x*w,o.y*w)}
+ else if(o.t==='t'){if(!o.v&&INK.sel?.o!==o){c.restore();return}c.fillStyle=o.v?col||o.c:'#9a94ab';c.textBaseline='alphabetic';c.textAlign='left';c.font=tfCss(o).replace('100px',o.s*w+'px');txLines(o).forEach((l,i)=>c.fillText(l,o.x*w,(o.y+i*o.s*1.3)*w))}
  else{c.fillStyle=col||o.c;c.textBaseline='alphabetic';c.textAlign=o.t==='s'?'center':'left';c.font=o.m?`${o.s*w}px Bravura`:`700 ${o.s*w}px Pretendard,sans-serif`;String(o.v).split('\n').forEach((l,i)=>c.fillText(l,o.x*w,(o.y+i*o.s*1.3)*w))}c.restore()}
-async function drawNotes(e){const n=await notesOf(e.x.s),c=e.n.getContext('2d'),w=e.n.width;c.clearRect(0,0,w,e.n.height);n.layers.forEach((l,i)=>l.on&&(l.pages[e.x.p]||[]).forEach(o=>drawItem(c,w,o,o.t==='h'?null:LAYC[i%4])));(n.pages[e.x.p]||[]).forEach(o=>drawItem(c,w,o));if(e.pend)e.pend.forEach(s=>pendDraw(c,w,s));}
+async function drawNotes(e){const n=await notesOf(e.x.s);{const q=tfNeed([...(n.pages[e.x.p]||[]),...n.layers.flatMap(l=>l.pages[e.x.p]||[])]);if(q.length)Promise.all(q.map(f=>tfGet(f))).then(()=>{if(q.some(f=>tfOk[f])){drawNotes(e);frame()}})}const c=e.n.getContext('2d'),w=e.n.width;c.clearRect(0,0,w,e.n.height);n.layers.forEach((l,i)=>l.on&&(l.pages[e.x.p]||[]).forEach(o=>drawItem(c,w,o,o.t==='h'?null:LAYC[i%4])));(n.pages[e.x.p]||[]).forEach(o=>drawItem(c,w,o));if(e.pend)e.pend.forEach(s=>pendDraw(c,w,s));}
 const redrawNotes=id=>V.els.forEach(e=>e.x.s===id&&drawNotes(e));
 function pushHist(){const c=cur(),e=V.act||V.vis[0];if(V.mode==='edit'){V.hist.push(JSON.stringify(curSc().doc))}else{const n=V.notes[e.x.s];V.hist.push({s:e.x.s,p:e.x.p,v:JSON.stringify(n.pages[e.x.p]||[])})}if(V.hist.length>80)V.hist.shift();V.redo=[];undoBtns()}
 function undo(re){flushMini();inkSel(null);flushInk();hideSel();const A=re?V.redo:V.hist,B=re?V.hist:V.redo,h=A.pop();if(!h)return;if(V.mode==='edit'){const sc=curSc();B.push(JSON.stringify(sc.doc));sc.doc=JSON.parse(h);staffChanged()}

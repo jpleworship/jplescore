@@ -7,6 +7,7 @@ const cPng=c=>new Promise(r=>c.toBlob(async b=>r(await b.arrayBuffer()),'image/p
 async function inkCanvas(id,p,w,ratio){
  const n=await notesOf(id),L=n.layers.map((l,i)=>[l,i]).filter(([l])=>l.on&&(l.pages[p]||[]).length);
  if(!(n.pages[p]||[]).length&&!L.length)return null;
+ await Promise.all(tfNeed([...(n.pages[p]||[]),...L.flatMap(([l])=>l.pages[p])]).map(f=>tfGet(f)));
  const c=document.createElement('canvas');c.width=w;c.height=Math.round(w*ratio);const x=c.getContext('2d');
  L.forEach(([l,i])=>l.pages[p].forEach(o=>drawItem(x,w,o,o.t==='h'?null:LAYC[i%4])));(n.pages[p]||[]).forEach(o=>drawItem(x,w,o));return c}
 
@@ -92,7 +93,7 @@ function pickScores(title,done){
 /* ---- 악보 위 작은 오선: 놓고 바로 음표 쓰기 ---- */
 const miniH=o=>o.w*(o.doc.tpl==='mini1'?.4:.3),inMini=(o,x,y)=>x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+miniH(o);
 let miT=0;const TOLD={};
-function INKTIP(){const t=INK.tool;if(TOLD[t])return;TOLD[t]=1;const s={ms:'빈 곳을 누르면 한 마디 오선이 생겨요',nd:'작은 오선 위에 그리면 음표로 바뀌어요',st:'도장을 놓은 뒤 모서리를 끌면 크기가 바뀌어요',tx:'글자를 누르면 옮기고 크기를 바꿀 수 있어요. 한 번 더 누르면 고쳐져요'}[t];if(s)toast(s)}
+function INKTIP(){const t=INK.tool;if(TOLD[t])return;TOLD[t]=1;const s={ms:'빈 곳을 누르면 한 마디 오선이 생겨요',nd:'작은 오선 위에 그리면 음표로 바뀌어요',st:'도장을 놓은 뒤 모서리를 끌면 크기가 바뀌어요'}[t];if(s)toast(s)}
 function miniBars(o,n){o.bars=n;const d=o.doc,a=d.clef==='x'?NT.X0:NT.X0+NT.spOf(d)*3.8;d.items=d.items.filter(i=>!i.pre);for(let i=1;i<=n;i++)d.items.push({id:NT.nid(),t:'b',p:0,s:0,x:i===n?NT.X1:a+(NT.X1-a)*i/n,k:'|',pre:1})}
 function flushMini(){clearTimeout(miT);const q=INK.mini;INK.mini=null;if(!q)return;q.e.pend=[];V.act=q.e;pushHist();
  const r=NT.apply(q.o.doc,0,q.st);NT.keep(q.o.doc,0,r.left);DB.put('notes',q.n);drawNotes(q.e)}
@@ -110,6 +111,7 @@ function miniDown(e,ev,n,pt,L,save){
 /* ---- 필기 고르기: 옮기기 · 크기 ---- */
 function boxOf(o){
  if(o.t==='m')return[o.x,o.y,o.w,miniH(o)];
+ if(o.t==='t')return[o.x-o.s*.12,o.y-o.s*1.02,txW(o)+o.s*.24,o.s*1.3*txLines(o).length];
  if(o.b){const w=Math.max(bxW(o.v),.55)*o.s+o.s*.5;return[o.x-w/2,o.y-o.s*.96,w,o.s*1.28]}
  if(o.p){let a=9,b=9,c=-9,d=-9;for(let i=0;i<o.p.length;i+=3){a=Math.min(a,o.p[i]);c=Math.max(c,o.p[i]);b=Math.min(b,o.p[i+1]);d=Math.max(d,o.p[i+1])}return[a,b,c-a,d-b]}
  const w=[...String(o.v)].reduce((a,c)=>a+(c>'\u2e80'?.95:.6),0)*o.s;return[o.t==='s'?o.x-w/2:o.x,o.y-o.s,w,o.s*1.3]}
@@ -117,8 +119,8 @@ function boxOf(o){
 function frame(){$('frm')?.remove();const s=INK.sel;if(!s||V.mode!=='ink'||!V.vis.includes(s.e))return;const e=s.e,o=s.o,f=document.createElement('div');f.id='frm';f.innerHTML=['nw','ne','sw','se'].map(k=>`<i class="hd ${k}" data-k="${k}"></i>`).join('');
  const put=()=>{const[x,y,w,h]=boxOf(o),m=.005,W=e.pw;Object.assign(f.style,{left:(x-m)*W+'px',top:(y-m)*W+'px',width:(w+2*m)*W+'px',height:(h+2*m)*W+'px'})};put();
  f.querySelectorAll('.hd').forEach(h=>h.onpointerdown=ev=>{ev.preventDefault();ev.stopPropagation();const k=h.dataset.k,B=boxOf(o),L=k.includes('w'),T=k.includes('n'),ax=L?B[0]+B[2]:B[0],ay=T?B[1]+B[3]:B[1],hx=L?B[0]:B[0]+B[2],hy=T?B[1]:B[1]+B[3],D=Math.hypot(hx-ax,hy-ay),ux=(hx-ax)/D,uy=(hy-ay)/D,[px,py]=toPage(e,ev.clientX,ev.clientY),k0=o.t==='m'?o.w:o.s;let mv=0;try{h.setPointerCapture(ev.pointerId)}catch(z){}$('selb')?.classList.add('dim');
-  h.onpointermove=q=>{const[x,y]=toPage(e,q.clientX,q.clientY);if(!mv){if(Math.hypot(x-px,y-py)<.002)return;V.act=e;pushHist();mv=1}const r=Math.max(.05,(D+(x-px)*ux+(y-py)*uy)/D);if(o.t==='m')o.w=clamp(k0*r,.14,.98);else o.s=clamp(k0*r,.01,.25);const n=boxOf(o);o.x+=(L?ax-n[2]:ax)-n[0];o.y+=(T?ay-n[3]:ay)-n[1];put();drawNotes(e)};
-  h.onpointerup=h.onpointercancel=()=>{h.onpointermove=h.onpointerup=h.onpointercancel=null;$('selb')?.classList.remove('dim');if(!mv)return;if(o.b)SET.pen.ss=o.s;if(o.t==='m')SET.pen.ms=o.w;saveSet();DB.put('notes',s.n);miniTabs()}});
+  h.onpointermove=q=>{const[x,y]=toPage(e,q.clientX,q.clientY);if(!mv){if(Math.hypot(x-px,y-py)<.002)return;V.act=e;pushHist();mv=1}const r=Math.max(.05,(D+(x-px)*ux+(y-py)*uy)/D);if(o.t==='m')o.w=clamp(k0*r,.14,.98);else{o.s=clamp(k0*r,.01,.25);if(o.t==='t'&&$('txS'))$('txS').value=Math.round(o.s*595)}const n=boxOf(o);o.x+=(L?ax-n[2]:ax)-n[0];o.y+=(T?ay-n[3]:ay)-n[1];put();drawNotes(e)};
+  h.onpointerup=h.onpointercancel=()=>{h.onpointermove=h.onpointerup=h.onpointercancel=null;$('selb')?.classList.remove('dim');if(!mv)return;if(o.b)SET.pen.ss=o.s;if(o.t==='t')SET.pen.ts=o.s;if(o.t==='m')SET.pen.ms=o.w;saveSet();DB.put('notes',s.n);miniTabs()}});
  e.inn.append(f)}
 /* 오선 넣기 도구일 때 작은 오선마다 붙는 옮기기 손잡이 */
 function miniTabs(){wrap.querySelectorAll('.mtab').forEach(b=>b.remove());if(V.mode!=='ink'||INK.tool!=='ms')return;(V.vis||[]).forEach(e=>{const n=V.notes[e.x.s];if(!n)return;(n.pages[e.x.p]||[]).forEach(o=>{if(o.t!=='m')return;const b=document.createElement('button');b.className='mtab';b.setAttribute('aria-label','이 오선 옮기기 · 크기 바꾸기');b.innerHTML=I('arrows-move');const put=()=>Object.assign(b.style,{left:(o.x+o.w/2)*e.pw+'px',top:o.y*e.pw+'px'});put();
@@ -126,7 +128,7 @@ function miniTabs(){wrap.querySelectorAll('.mtab').forEach(b=>b.remove());if(V.m
    b.onpointermove=q=>{const[x,y]=toPage(e,q.clientX,q.clientY);if(!mv){if(Math.hypot(x-px,y-py)<.004)return;V.act=e;pushHist();mv=1}o.x=z.x+x-px;o.y=z.y+y-py;put();frame();drawNotes(e)};b.onpointerup=b.onpointercancel=()=>{b.onpointermove=null;if(mv)DB.put('notes',n)}};e.inn.append(b)})})}
 function selBox(c,w,o){const[x,y,a,b]=boxOf(o),m=.008;c.save();c.strokeStyle='#6338f0';c.lineWidth=Math.max(2,w/500);c.setLineDash([w/90,w/140]);c.strokeRect((x-m)*w,(y-m)*w,(a+2*m)*w,(b+2*m)*w);c.restore()}
 function inkSel(s){
- if(!s&&!INK.sel)return;$('selb')?.remove();const old=INK.sel;INK.sel=s;$('frm')?.remove();if(old&&(!s||old.e!==s.e))drawNotes(old.e);if(!s)return;
+ if(!s&&!INK.sel)return;$('selb')?.remove();const old=INK.sel;INK.sel=s;if(old&&old.o.t==='t'&&old.o!==s?.o&&!String(old.o.v||'').trim()){const P=old.n.pages[old.e.x.p]||[],i=P.indexOf(old.o);if(i>=0)P.splice(i,1);V.hist.pop();DB.put('notes',old.n);undoBtns()}if(V.mode==='ink'&&INK.tool==='tx'&&old?.o!==s?.o)txRow();$('frm')?.remove();if(old&&(!s||old.e!==s.e))drawNotes(old.e);if(!s)return;
  const o=s.o,d=document.createElement('div'),b=(a,h,l)=>`<button data-a="${a}" aria-label="${l}">${h}</button>`;d.className='sel';d.id='selb';
  d.innerHTML=(o.t==='m'?`<button data-a="nd" class="on" style="padding:0 16px">음표 그리기</button>`:'')+(o.t==='t'?b('ed',I('edit'),'글자 고치기'):'')+b('dup',I('copy'),'하나 더')+'<i class="dv"></i>'+b('del',I('trash'),'지우기')+b('x',I('x'),'닫기');
  d.querySelectorAll('[data-a]').forEach(z=>z.onclick=()=>inkAct(z.dataset.a));stage.append(d);{const r=s.e.inn.getBoundingClientRect(),B=boxOf(o),g=stage.getBoundingClientRect();if(r.top+(B[1]+B[3])*r.width>g.bottom-110)d.classList.add('up')}drawNotes(s.e);frame()}
@@ -134,7 +136,7 @@ function inkAct(a){
  const s=INK.sel;if(!s)return;if(a==='x')return inkSel(null);if(a==='nd'){inkSel(null);INK.tool='nd';return drawTools()}V.act=s.e;pushHist();const o=s.o,P=s.n.pages[s.e.x.p];
  if(a==='del'){s.n.pages[s.e.x.p]=P.filter(k=>k!==o);inkSel(null)}
  else if(a==='dup'){const c=clone(o),v=.03;if(c.p)c.p=c.p.map((q,i)=>i%3<2?q+v:q);else{c.x+=v;c.y+=v}P.push(c);inkSel({...s,o:c})}
- else if(a==='ed'){const e=s.e,r=e.inn.getBoundingClientRect();V.hist.pop();inkSel(null);popIn(r.left+o.x*r.width,r.top+o.y*r.width,o.v,'글자',v=>{pushHist();if(v)o.v=v;else s.n.pages[e.x.p]=P.filter(k=>k!==o);DB.put('notes',s.n);drawNotes(e)});return}
+ else if(a==='ed'){V.hist.pop();undoBtns();$('txI')?.focus();return}
  else{const k=a==='+'?1.15:1/1.15,[x,y,w,h]=boxOf(o);if(o.p)o.p=o.p.map((q,i)=>i%3===0?x+w/2+(q-x-w/2)*k:i%3===1?y+h/2+(q-y-h/2)*k:q);else if(o.t==='m')o.w=clamp(o.w*k,.2,.98);else{o.s=clamp(o.s*k,.012,.25);if(o.b)SET.pen.ss=o.s,saveSet()}}
  DB.put('notes',s.n);drawNotes(s.e);frame();miniTabs()}
 function selDown(e,ev,n,pt,L,save,only){
@@ -147,12 +149,12 @@ function selDown(e,ev,n,pt,L,save,only){
 
 /* ---- 자르기: 끌어서 보이는 부분 정하기 (원본은 그대로) ---- */
 async function cropDlg(sc,p0=0){let p=p0,r;const cut=clone(sc.cut||{}),N=sc.kind==='chord'?1:sc.pages,Z={l:0,t:0,r:0,b:0};
- const m=modal('자르기',`<div class="crw"><div id="crB"><canvas id="crC"></canvas><div class="crm"><div id="crM"></div></div><div id="crR">${['nw','n','ne','e','se','s','sw','w'].map(k=>`<i data-k="${k}"></i>`).join('')}</div></div></div><div class="crn"><button class="ib" id="crP" aria-label="이전 쪽">${I('chevron-left')}</button><b id="crN"></b><button class="ib" id="crX" aria-label="다음 쪽">${I('chevron-right')}</button><span class="sp"></span><button class="btn" id="crA">여백 자동</button><button class="btn" id="crO">원래대로</button></div>`,{cls:'lg',foot:`${N>1?'<label class="cra"><input type="checkbox" id="crE">모든 쪽을 똑같이</label>':''}<button class="btn pri" id="crS">적용</button>`});
+ const m=modal('자르기',`<div class="crw"><div id="crB"><canvas id="crC"></canvas><div class="crm"><div id="crM"></div></div><div id="crR">${['nw','n','ne','e','se','s','sw','w'].map(k=>`<i data-k="${k}"></i>`).join('')}</div></div></div><div class="crn"><button class="ib" id="crP" aria-label="이전 쪽">${I('chevron-left')}</button><b id="crN"></b><button class="ib" id="crX" aria-label="다음 쪽">${I('chevron-right')}</button><span class="sp"></span><label class="cra"><input type="checkbox" id="crZ" ${/staff|paper/.test(sc.kind)?'checked':''}>가운데 기준</label></div><div class="crq"><button class="btn" data-q="0,0">전체</button><button class="btn" data-q="0,.5">위 절반</button><button class="btn" data-q=".5,0">아래 절반</button><button class="btn" id="crA">여백 자동</button></div>`,{cls:'lg',foot:`${N>1?'<label class="cra"><input type="checkbox" id="crE">모든 쪽을 똑같이</label>':''}<button class="btn pri" id="crS">적용</button>`});
  const B=m.$('#crB'),R=m.$('#crR'),C=m.$('#crC');const put=()=>[R,m.$('#crM')].forEach(e=>Object.assign(e.style,{left:r.l*100+'%',top:r.t*100+'%',right:r.r*100+'%',bottom:r.b*100+'%'}));
  const same=c=>c.l+c.t+c.r+c.b<.004,keep=()=>{if(same(r))delete cut[p];else cut[p]={...r}};
  const load=async()=>{r={...(cut[p]||Z)};put();m.$('#crN').textContent=`${p+1} / ${N}쪽`;m.$('#crP').disabled=!p;m.$('#crX').disabled=p>=N-1;const h=await handle(sc),k=h.ratio(p),W=m.$('.crw'),w=Math.min(W.clientWidth-48,(W.clientHeight-48)/k);B.style.width=w+'px';B.style.height=w*k+'px';const my=p,c=document.createElement('canvas');c.width=Math.round(w*Math.min(2,devicePixelRatio||1));c.height=Math.round(c.width*k);await h.draw(c,p,c.width);if(my!==p)return;C.width=c.width;C.height=c.height;C.getContext('2d').drawImage(c,0,0)};
- R.onpointerdown=e=>{e.preventDefault();const k=e.target.dataset.k||'m',b=B.getBoundingClientRect(),x=e.clientX,y=e.clientY,o={...r},M=.12;try{R.setPointerCapture(e.pointerId)}catch(z){}R.onpointermove=q=>{const dx=(q.clientX-x)/b.width,dy=(q.clientY-y)/b.height;if(k==='m'){const a=clamp(dx,-o.l,o.r),c=clamp(dy,-o.t,o.b);r={l:o.l+a,r:o.r-a,t:o.t+c,b:o.b-c}}else{if(k.includes('w'))r.l=clamp(o.l+dx,0,1-o.r-M);if(k.includes('e'))r.r=clamp(o.r-dx,0,1-o.l-M);if(k.includes('n'))r.t=clamp(o.t+dy,0,1-o.b-M);if(k.includes('s'))r.b=clamp(o.b-dy,0,1-o.t-M)}put()};R.onpointerup=R.onpointercancel=()=>{R.onpointermove=null}};
- const go=d=>{keep();p+=d;load()};m.$('#crP').onclick=()=>go(-1);m.$('#crX').onclick=()=>go(1);m.$('#crO').onclick=()=>{r={...Z};put()};m.$('#crA').onclick=async()=>{r={...await autoCrop(sc,p)};put()};
+ R.onpointerdown=e=>{e.preventDefault();const k=e.target.dataset.k||'m',b=B.getBoundingClientRect(),x=e.clientX,y=e.clientY,o={...r},M=.12;try{R.setPointerCapture(e.pointerId)}catch(z){}R.onpointermove=q=>{const dx=(q.clientX-x)/b.width,dy=(q.clientY-y)/b.height;if(k==='m'){const a=clamp(dx,-o.l,o.r),c=clamp(dy,-o.t,o.b);r={l:o.l+a,r:o.r-a,t:o.t+c,b:o.b-c}}else{if(k.includes('w'))r.l=clamp(o.l+dx,0,1-o.r-M);if(k.includes('e'))r.r=clamp(o.r-dx,0,1-o.l-M);if(k.includes('n'))r.t=clamp(o.t+dy,0,1-o.b-M);if(k.includes('s'))r.b=clamp(o.b-dy,0,1-o.t-M);if(m.$('#crZ').checked){const h=(1-M)/2;if(/[we]/.test(k))r.l=r.r=Math.min(h,k.includes('w')?r.l:r.r);if(/[ns]/.test(k))r.t=r.b=Math.min(h,k.includes('n')?r.t:r.b)}}put()};R.onpointerup=R.onpointercancel=()=>{R.onpointermove=null}};
+ const go=d=>{keep();p+=d;load()};m.$('#crP').onclick=()=>go(-1);m.$('#crX').onclick=()=>go(1);m.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const[t,z]=b.dataset.q.split(',').map(Number);r={...Z,t,b:z};if(t+z)m.$('#crZ').checked=false;put()});m.$('#crA').onclick=async()=>{r={...await autoCrop(sc,p)};put()};
  m.$('#crS').onclick=async()=>{keep();if(m.$('#crE')?.checked)for(let i=0;i<N;i++){if(same(r))delete cut[i];else cut[i]={...r}}if(Object.keys(cut).length)sc.cut=cut;else delete sc.cut;await DB.put('scores',sc);m.close();if(V.on){clearEls();show()}toast(sc.cut?'잘랐어요. 원본은 그대로 있어서 언제든 되돌릴 수 있어요':'원래 크기로 돌렸어요')};requestAnimationFrame(load)}
 /* 쪽 → 그림 파일 (자르기 · 필기 반영) */
 async function toPics(list,ink){const out=[];for(let i=0;i<list.length;i++){const q=list[i],sc=byId(q.s),h=await handle(sc,q.key),w=1800,k=h.ratio(q.p),c=document.createElement('canvas');c.width=w;c.height=Math.round(w*k);await h.draw(c,q.p,w);if(ink){const n=await inkCanvas(q.s,q.p,w,k);if(n){const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.drawImage(n,0,0)}}let o=c;const u=sc.cut?.[q.p];if(u){o=document.createElement('canvas');o.width=Math.round(w*(1-u.l-u.r));o.height=Math.round(c.height*(1-u.t-u.b));o.getContext('2d').drawImage(c,-u.l*w,-u.t*c.height)}
