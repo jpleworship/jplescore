@@ -95,8 +95,7 @@ let miT=0;const TOLD={};
 function INKTIP(){const t=INK.tool;if(TOLD[t])return;TOLD[t]=1;const s={ms:'빈 곳을 누르면 작은 오선이 생겨요. 그 위에 음표를 그리면 진짜 음표로 바뀌어요',se:'글자, 도장, 오선, 필기를 눌러 옮기거나 크기를 바꾸세요'}[t];if(s)toast(s)}
 function miniBars(o,n){o.bars=n;const d=o.doc,a=NT.X0+NT.spOf(d)*3.8;d.items=d.items.filter(i=>!i.pre);for(let i=1;i<=n;i++)d.items.push({id:NT.nid(),t:'b',p:0,s:0,x:i===n?NT.X1:a+(NT.X1-a)*i/n,k:'|',pre:1})}
 function flushMini(){clearTimeout(miT);const q=INK.mini;INK.mini=null;if(!q)return;q.e.pend=[];V.act=q.e;pushHist();
- const r=NT.apply(q.o.doc,0,q.st);r.left.forEach(s=>q.o.doc.items.push({id:NT.nid(),t:'ink',p:0,s:0,x:s[0][0],pts:s.map(k=>[+k[0].toFixed(1),+k[1].toFixed(1)])}));
- if(r.left.length&&!r.made.length)toast('음표로 알아보지 못해 그린 그대로 두었어요','지우기',()=>undo());DB.put('notes',q.n);drawNotes(q.e)}
+ const r=NT.apply(q.o.doc,0,q.st);NT.keep(q.o.doc,0,r.left);DB.put('notes',q.n);drawNotes(q.e)}
 function miniDown(e,ev,n,pt,L,save){
  const[x,y]=pt(ev),o=[...L()].reverse().find(o=>o.t==='m'&&inMini(o,x,y));
  if(!o)return{move(){},up(){flushMini();V.act=e;pushHist();const w=.56,m={t:'m',x:clamp(x-w/2,.01,.99-w),y:Math.max(0,y-w*.15),w,doc:{tpl:'mini',title:'',key:0,time:null,pages:1,items:[]}};miniBars(m,2);L().push(m);save();drawNotes(e)},cancel(){}};
