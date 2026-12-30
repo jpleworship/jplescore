@@ -1,5 +1,6 @@
 /* 목록 · 연주목록 · 공유 · 설정 */
 const VERS=[
+ ['1.2','2026.12.31',['모양 넣기 · 가리기','글자 흰 바탕','곡 진행 순서줄','다음 곡 표시','첫 음 · 조율']],
  ['1.1','2026.12.31',['자동 업데이트']],
  ['1.0','2026.12.31',['꽉 찬 악보 화면','메뉴 자동 숨김','로고로 첫 화면 이동']],
  ['0.9.1','2026.12.30',['편집 화면 뒤로 가기','새 기본 로고']],
@@ -86,7 +87,7 @@ async function importPack(buf){const Z=await new Promise((r,j)=>fflate.unzip(new
   const c={...s,id:s._new?uid('s'):s.id,at:Date.now(),title:String(s.title||'제목 없음'),pages:clamp(s.pages|0,1,2000)};delete c._new;if(s._new)c.title+=` (${M.from})`;const fs=Object.keys(Z).filter(k=>k.startsWith(`files/${s.id}-`)).sort((a,b)=>parseInt(a.split('-').pop())-parseInt(b.split('-').pop()));
   if(fs.length)await DB.put('files',{id:c.id,data:fs.map(k=>Z[k].slice().buffer)});else if(c.kind==='pdf'||c.kind==='img')c.kind='none';if(c.kind==='none')miss++;delete c.th;await saveScore(c);map[s.id]=c.id;nS++}
  for(const n of M.notes||[]){const id=map[n.id];if(!id||!n.pages)continue;const t=await notesOf(id);if(M.backup){if(!Object.values(t.pages).some(p=>p.length))Object.assign(t,{pages:n.pages,layers:n.layers||[]})}else{const nm=String(M.from||'팀원').slice(0,30);t.layers=t.layers.filter(l=>l.name!==nm);t.layers.push({name:nm,on:true,pages:n.pages})}await DB.put('notes',t);nN++}
- for(const s of M.sets||[]){if(!okId(s.id))continue;const o={id:s.id,title:String(s.title||'연주목록'),date:s.date||'',sort:s.sort,seed:s.seed,ord:M.backup?s.ord:undefined,at:Date.now(),items:(s.items||[]).filter(i=>map[i.s]).map(i=>({s:map[i.s],key:i.key||'',memo:i.memo||''}))};const dup=SETS.find(x=>x.id===o.id);if(dup){if(M.backup||JSON.stringify([dup.title,dup.items.map(i=>[i.s,i.key||'',i.memo||''])])===JSON.stringify([o.title,o.items.map(i=>[i.s,i.key,i.memo])]))continue;o.id=uid('t');o.title+=` (${M.from})`}SETS.push(o);await DB.put('sets',o)}
+ for(const s of M.sets||[]){if(!okId(s.id))continue;const o={id:s.id,title:String(s.title||'연주목록'),date:s.date||'',sort:s.sort,seed:s.seed,ord:M.backup?s.ord:undefined,at:Date.now(),items:(s.items||[]).filter(i=>map[i.s]).map(i=>({s:map[i.s],key:i.key||'',memo:i.memo||'',...(i.form!=null?{form:String(i.form).slice(0,600)}:{})}))};const dup=SETS.find(x=>x.id===o.id);if(dup){if(M.backup||JSON.stringify([dup.title,dup.items.map(i=>[i.s,i.key||'',i.memo||'',i.form||''])])===JSON.stringify([o.title,o.items.map(i=>[i.s,i.key,i.memo,i.form||''])]))continue;o.id=uid('t');o.title+=` (${M.from})`}SETS.push(o);await DB.put('sets',o)}
  if((M.sets||[]).length)TAB='sets';renderList();toast(M.backup?'백업을 되살렸어요':`${M.from}님의 공유 파일을 열었어요${miss?`. 악보 파일이 없는 ${miss}곡은 직접 넣어 주세요`:nN?`. 필기 ${nN}곡도 받았어요`:''}`)}
 /* 설정 · 안내 */
 const KN={' ':'스페이스',ArrowRight:'→',ArrowLeft:'←',ArrowDown:'↓',ArrowUp:'↑',PageDown:'PageDown',PageUp:'PageUp'};
