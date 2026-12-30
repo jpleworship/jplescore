@@ -36,13 +36,13 @@ function geom(doc,p){ // 음표별 기둥 끝 좌표 계산(보 포함)
  const sp=spOf(doc),S=staves(doc),g={},grp={};
  for(const it of doc.items){if(it.p!==p||it.t!=='n'||it.d<2||it.ns)continue;const st=S[it.s];if(!st)continue;
   const ys=it.ps.map(q=>st.top+q.pos*sp/2),hi=Math.min(...ys),lo=Math.max(...ys);
-  g[it.id]={hi,lo,dir:stemDir(it)};if(it.bm&&it.d>=8)(grp[it.bm]=grp[it.bm]||[]).push(it)}
+  const tu=it.tip?it.tip[1]:null,td=tu===null||(tu>hi-1.2*sp&&tu<lo+1.2*sp)?0:tu<hi?1:-1;g[it.id]={hi,lo,td,dir:td||stemDir(it)};if(it.bm&&it.d>=8)(grp[it.bm]=grp[it.bm]||[]).push(it)}
  const set=(it,dir)=>{const q=g[it.id];q.dir=dir;q.x=dir>0?it.x+1.18*sp-.06*sp:it.x+.06*sp;q.y0=dir>0?q.lo-(it.sl?.8:.17)*sp:q.hi+(it.sl?.8:.17)*sp;if(it.sl)q.x=dir>0?it.x+1.2*sp:it.x+.06*sp;const mid=S[it.s].top+2*sp;
-  q.y1=dir>0?Math.min(q.hi-3.5*sp,mid):Math.max(q.lo+3.5*sp,mid)};
+  q.y1=q.td===dir?(dir>0?Math.max(q.hi-6*sp,Math.min(q.hi-2.4*sp,it.tip[1])):Math.min(q.lo+6*sp,Math.max(q.lo+2.4*sp,it.tip[1]))):dir>0?Math.min(q.hi-3.5*sp,mid):Math.max(q.lo+3.5*sp,mid)};
  for(const it of doc.items)if(g[it.id])set(it,g[it.id].dir);
  const beams=[];
  for(const k in grp){const a=grp[k].sort((x,y)=>x.x-y.x);if(a.length<2)continue;
-  const mid=S[a[0].s].top+2*sp;let up=0;a.forEach(it=>{const q=g[it.id];up+=(q.hi+q.lo)/2-mid});const dir=up>0||a.some(it=>it.sl)?1:-1;
+  const mid=S[a[0].s].top+2*sp;let up=0;a.forEach(it=>{const q=g[it.id];up+=(q.hi+q.lo)/2-mid});const tv=a.reduce((n,it)=>n+(g[it.id].td||0),0),dir=tv?Math.sign(tv):up>0||a.some(it=>it.sl)?1:-1;
   a.forEach(it=>set(it,dir));const q0=g[a[0].id],qn=g[a[a.length-1].id];
   let sl=(qn.y1-q0.y1)/(qn.x-q0.x||1);sl=Math.max(-.18,Math.min(.18,sl));let b=q0.y1;
   a.forEach(it=>{const q=g[it.id],need=dir>0?q.hi-2.9*sp:q.lo+2.9*sp,y=b+sl*(q.x-q0.x);if(dir>0&&y>need)b-=y-need;if(dir<0&&y<need)b+=need-y});
@@ -65,6 +65,7 @@ function draw(ctx,doc,p,o={}){
    const n=Math.abs(doc.key),L=doc.key>0?[0,3,-1,2,5,1,4]:[4,1,5,2,6,3,7],off={g:0,g8:0,f:2,c:1,x:0}[s.clef],k0=s.clef==='x'?.3:3.6;
    for(let i=0;i<n;i++)gl(doc.key>0?'\uE262':'\uE260',X0+sp*(k0+i),s.top+(L[i]+off)*sp/2);
    if(p===0&&s.sys===0&&doc.time){const x=X0+sp*(k0+.3+n);const num=(v,y)=>{const str=String(v).split('').map(d=>String.fromCharCode(0xE080+ +d)).join('');ctx.font=`${4*sp}px Bravura`;ctx.textAlign='center';ctx.fillText(str,x+sp*.9,y);ctx.textAlign='left'};num(doc.time[0],s.top+sp);num(doc.time[1],s.top+3*sp)}}
+  if(ns===1&&s.clef==='x'&&/^(bars|mini1)/.test(doc.tpl))ln(X0,s.top,X0,s.top+4*sp,sp*.14);
   if(ns>1&&s.k===0){const e=S[s.i+ns-1],bot=e.top+(e.lines-1)*sp;ln(X0,s.top,X0,bot,sp*.16);
    if(doc.tpl==='grand'){const y0=s.top,y1=bot,m=(y0+y1)/2,x=X0-5;ctx.beginPath();ctx.moveTo(x,y0);ctx.bezierCurveTo(x-20,y0+30,x+6,m-30,x-14,m);ctx.bezierCurveTo(x+6,m+30,x-20,y1-30,x,y1);ctx.bezierCurveTo(x-13,y1-30,x+12,m+34,x-14,m);ctx.bezierCurveTo(x+12,m-34,x-13,y0+30,x,y0);ctx.fill()}
    else{ln(X0-7,s.top-3,X0-7,bot+3,sp*.45)}}
@@ -300,7 +301,7 @@ function kindOf(raw){const P=smooth(resample(raw)),b=box(P),L=plen(P),a=P[0],z=P
  const up=a[1]<z[1]?a:z,dn=up===a?z:a,lean=up[0]-dn[0];
  if(ch>.86*L&&ch>.45){
   if(b.h<=.42*b.w&&b.w>=.7)return{...o,k:'beam'};
-  if(b.h>=.5&&b.h<=2.2&&b.w<=1.8&&b.h>=.95*b.w&&lean>=.12*b.h&&(lean>=.3*b.h||b.h<=1.4))return{...o,k:'slash',strong:lean>=.22*b.h};
+  if(b.h>=.5&&b.h<=2.2&&b.w<=1.8&&b.h>=.5*b.w&&lean>=.12*b.h&&(lean>=.3*b.h||b.h<=1.4))return{...o,k:'slash',strong:lean>=.22*b.h};
   if(b.h>=.5&&b.h<=1.25&&Math.abs(lean)<=.4*b.h)return{...o,k:'slash'};
   if(b.h>=.5&&b.h<=1.6&&b.w<=1.5&&lean<-.4*b.h)return{...o,k:'back'};
   if(b.h>1.1&&b.w<=.38*b.h+.12)return{...o,k:'leg',legs:[{x:b.cx,foot:dn,top:up,h:b.h}]};
@@ -342,7 +343,7 @@ function rhythm(doc,p,st,strokes,made){const sp=spOf(doc),done=new Set(),wait=ne
  for(const i of SL.slice()){const k=K[i],r=F.map(j=>K[j]).find(f=>(f.k==='roof'||f.k==='beam')&&k.b.cx>f.b.x0-.35&&k.b.cx<f.b.x1+.35&&k.b.y0<f.b.y0+1&&k.b.y0>f.b.y0-.5&&k.b.y1<(f.legs?Math.max(...f.legs.map(l=>l.foot[1])):f.b.y1+2)+.45);if(r&&!k.strong){k.k='leg';k.legs=[{x:k.b.cx,foot:[k.b.cx,k.b.y1],top:[k.b.cx,k.b.y0],h:k.b.h}];SL.splice(SL.indexOf(i),1);F.push(i)}}
  // 지붕 아래쪽 획은 빗금 머리
  for(const i of F.slice()){const k=K[i];if(k.k==='leg'&&k.b.h<1.7&&F.some(j=>{const f=K[j];return j!==i&&f.legs&&f.k!=='leg'&&k.b.cx>f.b.x0-1&&k.b.cx<f.b.x1+.6&&k.b.y0>Math.max(...f.legs.map(l=>l.foot[1]))-.35})){k.k='slash';F.splice(F.indexOf(i),1);SL.push(i)}}
- for(const i of SL){const k=K[i];if(k.k==='back'){done.delete(i);continue}if(notes().some(o=>o.sl&&Math.abs(nx(o)-k.b.cx)<.4))continue;const it={id:nid(),t:'n',p,s:st.i,x:(k.b.cx-.63)*sp,d:4,ps:[{pos:4}],sl:1,ns:1,hw:1,raw:strokes[i],rt:Date.now(),rx:k.b.cx};it.rx0=it.x;
+ for(const i of SL){const k=K[i];if(k.k==='back'){done.delete(i);continue}if(notes().some(o=>o.sl&&Math.abs(nx(o)-k.b.cx)<.4))continue;const it={id:nid(),t:'n',p,s:st.i,x:(k.b.cx-.63)*sp,d:4,ps:[{pos:Math.max(-7,Math.min(15,Math.round(k.b.cy*2)))}],sl:1,ns:1,hw:1,raw:strokes[i],rt:Date.now(),rx:k.b.cx};it.rx0=it.x;
   // 이미 묶인 꼬리 밑에 뒤늦게 그린 빗금은 그 묶음에 넣음
   const gp=notes().find(o=>o.bm&&o.rr&&Date.now()-o.rr[2]<9000&&k.b.cx>o.rr[0]-.85&&k.b.cx<o.rr[1]+.3);if(gp){it.bm=gp.bm;it.d=gp.d;it.rr=gp.rr;delete it.ns;delete it.raw}
   doc.items.push(it);made.push({it})}
@@ -362,7 +363,7 @@ function rhythm(doc,p,st,strokes,made){const sp=spOf(doc),done=new Set(),wait=ne
    const id=nid(),rb=[...roofs,...beams].map(x=>x.b),rr=[Math.min(...rb.map(b=>b.x0),...legs.map(l=>l.x)),Math.max(...rb.map(b=>b.x1),...legs.map(l=>l.x)),Date.now()];on.forEach(i=>{i.d=lv>1?16:8;i.bm=id;i.rr=rr;delete i.ns;delete i.raw});made.push({it:on[on.length-1]});continue}
   if(lv){ // 지붕 줄만 더 그음: 묶거나 한 겹 더
    const b=beams[0].b,on=all.filter(i=>nx(i)>b.x0-.9&&nx(i)<b.x1+.7);if(on.length>=2){const bm=on.every(i=>i.bm),id=nid();on.forEach(i=>{i.d=bm?16:i.d>=8&&i.bm?16:8;if(!bm)i.bm=id;delete i.ns;delete i.raw});made.push({it:on[0]});continue}hold();continue}
-  let ok=true;for(const x of g)for(const l of x.legs){const i=near(l);if(!i){ok=false;continue}if(x.k==='hook'&&!i.bm)i.d=i.d<=4?8:16;else if(i.d===1)i.d=2;delete i.ns;delete i.raw;i.tip=[l.top[0]*sp,st.top+l.top[1]*sp];made.push({it:i})}
+  let ok=true;for(const x of g)for(const l of x.legs){const i=near(l);if(!i){ok=false;continue}if(x.k==='hook'&&!i.bm)i.d=i.d<=4?8:16;else if(i.d===1)i.d=2;delete i.ns;delete i.raw;{const y=i.ps[0].pos/2,e=Math.abs(l.foot[1]-y)>Math.abs(l.top[1]-y)?l.foot:l.top;i.tip=[e[0]*sp,st.top+e[1]*sp]}made.push({it:i})}
   if(!ok)hold()}
  return{done,wait}}
 

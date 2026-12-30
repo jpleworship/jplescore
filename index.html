@@ -6,19 +6,22 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#131316" media="(prefers-color-scheme: dark)"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="제이플스코어"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="app.css"></head><body>
 <style>
-#intro{position:fixed;inset:0;z-index:99;background:#000;display:grid;place-items:center;overflow:hidden;animation:iOut .24s .98s ease-in forwards}
-#intro .lg{position:relative;width:min(46vw,64vh);aspect-ratio:3.472;animation:iPush 1.25s cubic-bezier(.2,.7,.2,1) both}
-#intro .lg i{position:absolute;inset:0;background:#fff;-webkit-mask:url(logo.png) center/100% 100% no-repeat;mask:url(logo.png) center/100% 100% no-repeat;clip-path:inset(-20% var(--r) -20% var(--l));opacity:0;animation:iIn .36s cubic-bezier(.16,.9,.2,1) var(--d) forwards}
-#intro .lg i.dt{clip-path:inset(0 65.4% 73% 24%);animation:iDrop .36s cubic-bezier(.3,1.6,.5,1) .02s forwards}
+#intro{position:fixed;inset:0;z-index:99;background:#000;display:grid;place-items:center;overflow:hidden;animation:iOut .32s 1.62s cubic-bezier(.6,0,.9,.4) forwards}
+#intro .lk{position:relative;width:min(62vw,74vh,640px);aspect-ratio:2.35;animation:iHit .34s cubic-bezier(.3,0,.3,1) .98s}
+#intro .lg{position:absolute;left:0;right:0;top:0;aspect-ratio:3.472}
+#intro .lg i{position:absolute;inset:0;background:#fff;-webkit-mask:url(logo.png) center/100% 100% no-repeat;mask:url(logo.png) center/100% 100% no-repeat;clip-path:inset(-20% var(--r) -20% var(--l));opacity:0;animation:iIn .4s cubic-bezier(.16,.9,.2,1) var(--d) forwards}
+#intro .lg i.dt{clip-path:inset(0 65.4% 73% 24%);animation:iDrop .34s cubic-bezier(.3,1.6,.5,1) .3s forwards}
 #intro .lg i.nd{clip-path:polygon(24% 27%,34.7% 27%,34.7% 0,55.8% 0,55.8% 100%,24% 100%)}
-#intro .lg i.sh{clip-path:none;opacity:1;background:linear-gradient(105deg,transparent 42%,#7fd4ff 48%,#fff 50%,#ff8fb3 52%,transparent 58%) 120% 0/300% 100% no-repeat;animation:iShine .42s ease-in-out .56s forwards}
-#intro .sk{position:absolute;left:-10vw;height:.5vh;background:#fff;opacity:0;transform-origin:left;transform:scaleX(0) skewX(-12deg);animation:iStreak .46s cubic-bezier(.7,0,.2,1) var(--d) forwards}
-#intro b{position:absolute;left:0;right:0;top:calc(50% + min(11vw,15vh));text-align:center;color:#fff;font:500 clamp(12px,1.7vw,18px) Pretendard,sans-serif;letter-spacing:.7em;text-indent:.7em;opacity:0;animation:iFd .3s .52s forwards}
-@keyframes iOut{to{opacity:0;visibility:hidden;transform:scale(1.06)}}@keyframes iIn{0%{opacity:0;transform:translateX(-35%) skewX(-18deg)}60%{opacity:1}100%{opacity:1;transform:none}}@keyframes iDrop{0%{opacity:0;transform:translateY(-60%)}100%{opacity:1;transform:none}}@keyframes iShine{to{background-position:-20% 0}}@keyframes iStreak{0%{transform:scaleX(0) skewX(-12deg);opacity:1}55%{transform:scaleX(1) skewX(-12deg);opacity:1}100%{transform:scaleX(1) translateX(120vw) skewX(-12deg);opacity:0}}@keyframes iPush{from{transform:scale(.94)}to{transform:scale(1.03)}}@keyframes iFd{to{opacity:.85}}
-@media(prefers-reduced-motion:reduce){#intro .lg,#intro .lg i,#intro b{animation:none!important;opacity:1}#intro .sk,#intro .lg i.sh{display:none}}
+#intro .sc{position:absolute;left:33%;width:72%;top:50%;aspect-ratio:2.882;-webkit-mask:linear-gradient(105deg,#000 45%,#0000 55%) 100% 0/260% 100% no-repeat;mask:linear-gradient(105deg,#000 45%,#0000 55%) 100% 0/260% 100% no-repeat;animation:iWrite .56s cubic-bezier(.5,.1,.3,1) .52s forwards}
+#intro .sc i,#intro .ik{position:absolute;inset:0;background:#d2ff3c;-webkit-mask:url(score.png) center/100% 100% no-repeat;mask:url(score.png) center/100% 100% no-repeat}
+#intro .sc i.ct{background:#000;-webkit-mask-image:url(score-cut.png);mask-image:url(score-cut.png)}
+#intro .ik{inset:auto;left:33%;width:72%;top:50%;aspect-ratio:2.882;-webkit-mask-image:url(score-ink.png);mask-image:url(score-ink.png);opacity:0;animation:iInk .3s cubic-bezier(.1,.8,.2,1) .98s forwards}
+#intro .ln{position:absolute;left:-5vw;width:110vw;height:1px;background:#fff;top:calc(50% + var(--y)*min(4.6vw,5.4vh));opacity:.3;transform:scaleX(0);transform-origin:left;animation:iLine .5s cubic-bezier(.7,0,.2,1) var(--d) forwards,iGone .4s .9s forwards}
+@keyframes iOut{to{opacity:0;visibility:hidden;transform:scale(1.14)}}@keyframes iIn{0%{opacity:0;transform:translateX(-45%) skewX(-22deg)}55%{opacity:1}100%{opacity:1;transform:none}}@keyframes iDrop{0%{opacity:0;transform:translateY(-70%) rotate(-12deg)}100%{opacity:1;transform:none}}@keyframes iWrite{to{-webkit-mask-position:0 0;mask-position:0 0}}@keyframes iInk{0%{opacity:0;transform:scale(.82)}100%{opacity:1;transform:none}}@keyframes iHit{0%{transform:none}25%{transform:scale(1.035) rotate(-.6deg)}60%{transform:scale(.993) rotate(.2deg)}100%{transform:none}}@keyframes iLine{to{transform:none}}@keyframes iGone{to{opacity:0}}
+@media(prefers-reduced-motion:reduce){#intro *{animation:none!important;opacity:1!important;-webkit-mask-position:0 0;mask-position:0 0}#intro .ln{display:none}}
 </style>
-<div id="intro" aria-hidden="true"><div class="sk" style="top:44%;width:70vw;--d:0s"></div><div class="sk" style="top:57%;width:50vw;height:.25vh;--d:.08s"></div><div class="lg"><i style="--l:-20%;--r:77%;--d:.04s"></i><i class="dt"></i><i class="nd" style="--d:.12s"></i><i style="--l:55.8%;--r:25%;--d:.18s"></i><i style="--l:75.2%;--r:-20%;--d:.24s"></i><i class="sh"></i></div><b>제이플스코어</b></div>
-<script>/* 처음 켰을 때만. 다른 앱에 다녀오거나 새로 고칠 때는 안 나옴 */(()=>{const el=document.getElementById('intro');let on=true;try{on=!sessionStorage.getItem('jplescore.in');sessionStorage.setItem('jplescore.in','1')}catch(e){}if(!on){el.remove();return}const f=()=>el.remove();el.onclick=f;el.addEventListener('animationend',e=>{if(e.target===el)f()});setTimeout(f,1900)})()</script>
+<div id="intro" aria-hidden="true"><div class="ln" style="--y:-2;--d:0s"></div><div class="ln" style="--y:-1;--d:0.05s"></div><div class="ln" style="--y:0;--d:0.1s"></div><div class="ln" style="--y:1;--d:0.15s"></div><div class="ln" style="--y:2;--d:0.2s"></div><div class="lk"><div class="lg"><i style="--l:-20%;--r:77%;--d:.18s"></i><i class="dt"></i><i class="nd" style="--d:.24s"></i><i style="--l:55.8%;--r:25%;--d:.3s"></i><i style="--l:75.2%;--r:-20%;--d:.36s"></i></div><div class="sc"><i class="ct"></i><i></i></div><div class="ik"></div></div></div>
+<script>/* 처음 켰을 때만. 다른 앱에 다녀오거나 새로 고칠 때는 안 나옴 */(()=>{const el=document.getElementById('intro');let on=true;try{on=!sessionStorage.getItem('jplescore.in');sessionStorage.setItem('jplescore.in','1')}catch(e){}if(!on){el.remove();return}const f=()=>el.remove();el.onclick=f;el.addEventListener('animationend',e=>{if(e.target===el)f()});setTimeout(f,2600)})()</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-music" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /> <path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /> <path d="M9 17v-13h10v13" /> <path d="M9 8h10" /></symbol>
 <symbol id="i-playlist" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M11 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" /> <path d="M17 17v-13h4" /> <path d="M13 5h-10" /> <path d="M3 9l10 0" /> <path d="M9 13h-6" /></symbol>
@@ -89,7 +92,7 @@
 <symbol id="i-minus" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M5 12l14 0" /></symbol>
 </svg>
 <main id="home">
- <div class="bar"><i class="logo" role="img" aria-label="J'PLE"></i><span class="pill">SCORE</span><span class="sp"></span>
+ <div class="bar"><i class="logo" role="img" aria-label="J'PLE"></i><i class="logo2" role="img" aria-label="Score"></i><span class="sp"></span>
   <button class="ib" id="bSet" aria-label="설정">
 <svg class="i"><use href="#i-settings"/></svg></button><button class="btn pri" id="bAdd"><svg class="i"><use href="#i-plus"/></svg>추가</button></div>
  <div class="bar2"><div class="seg" role="tablist"><button data-tab="scores" class="on">악보</button><button data-tab="sets">연주목록</button><button data-tab="groups">모음</button></div>
@@ -97,7 +100,7 @@
  <div id="ban" hidden></div>
  <div id="list"></div>
  <div id="pickbar" hidden></div>
- <div class="foot"><button class="hh" id="bDon"><svg class="i"><use href="#i-heart"/></svg>후원하기</button><span class="mot">경기북부 지역을 섬기며 예배를 세우는 제이플워십</span><span class="mk">제작 주찬양</span><button id="bVer">v0.7</button></div>
+ <div class="foot"><button class="hh" id="bDon"><svg class="i"><use href="#i-heart"/></svg>후원하기</button><span class="mot">경기북부 지역을 섬기며 예배를 세우는 제이플워십</span><span class="mk">제작 주찬양</span><button id="bVer">v0.8</button></div>
 </main>
 <section id="view" hidden>
  <div class="vt" id="vt"></div><div id="toolbar"></div>
