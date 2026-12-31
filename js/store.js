@@ -15,10 +15,8 @@ const DB=(()=>{let db=null,mem=null;const ST=['scores','files','notes','sets'];
   del:(s,k)=>mem?Promise.resolve(void mem[s].delete(k)):run(s,'readwrite',o=>o.delete(k))}})();
 const LS='jplescore.',DEFS={name:'',half:false,mode:'auto',finger:false,night:false,next:['ArrowRight','ArrowDown','PageDown','Enter',' '],prev:['ArrowLeft','ArrowUp','PageUp'],auto:true,sort:'recent',view:'grid',pen:{c:'#e0262e',w:2,hc:'#ffd400',hw:12}};
 let SET={...DEFS};try{SET={...DEFS,...JSON.parse(localStorage.getItem(LS+'set')||'{}')}}catch(e){}
-/* 다크모드: 앱과 악보를 함께 바꿈 */
-function themeSet(){document.documentElement.style.colorScheme=SET.night?'dark':'light';document.querySelectorAll('meta[name=theme-color]').forEach(m=>{m.removeAttribute('media');m.content=SET.night?'#131316':'#ffffff'});const b=$('bNite');if(b){b.innerHTML=I(SET.night?'sun':'moon');b.setAttribute('aria-pressed',!!SET.night)}}
-function nightTo(v){SET.night=v;saveSet();themeSet();if(typeof V!=='undefined'&&V.on){clearEls();show();bars();formBar()}}
-themeSet();
+/* 1.8의 다크모드 단추를 없애면서 한 번 꺼 둠(보기 메뉴에서 다시 켤 수 있음) */
+try{if(!localStorage.getItem(LS+'dk19')){SET.night=false;localStorage.setItem(LS+'dk19','1');localStorage.setItem(LS+'set',JSON.stringify(SET))}}catch(e){}
 const saveSet=()=>{try{localStorage.setItem(LS+'set',JSON.stringify(SET))}catch(e){}};
 let toastT;function toast(m,act,fn){const t=$('toast');t.textContent=m;if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{t.classList.remove('on');fn()};t.append(b)}t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),act?6000:2800)}
 let dl=null;const inFrame=!!(window.claude&&window.claude.use);if(inFrame)window.claude.use('downloads').then(d=>dl=d).catch(()=>{});
