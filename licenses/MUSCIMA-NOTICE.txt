@@ -3,6 +3,7 @@ js/hand.js (handwriting recognition weights)
 Trained in part on:
 - MUSCIMA++ v2.0 — Jan Hajič jr., Pavel Pecina, "The MUSCIMA++ Dataset for Handwritten Optical Music Recognition", ICDAR 2017. https://github.com/OMR-Research/muscima-pp
 - CVC-MUSCIMA — Alicia Fornés, Anjan Dutta, Albert Gordo, Josep Lladós, "CVC-MUSCIMA: A Ground-truth of Handwritten Music Score Images for Writer Identification and Staff Removal", IJDAR 2012.
+- MusiCorpus v1.0 (OmniOMR part) — Pau Torras, Jiří Mayer, Carles Badal, Martina Dvořáková, Markéta Herzanová Vlková, Gerard Asbert, Vojtěch Dvořák, Samuel Šomorjai, Jan Hajič jr., Alicia Fornés, "A Dataset for the Recognition of Historical and Handwritten Music Scores in Western Notation", 2026. http://hdl.handle.net/20.500.12800/1-6147
 
 License: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
 https://creativecommons.org/licenses/by-nc-sa/4.0/

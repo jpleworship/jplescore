@@ -280,7 +280,10 @@ function rules(G){ // G: feats 배열 → 후보 목록(점수순)
 
 /* 규칙으로 본 후보 + 손글씨 신경망(hand.js)이 본 후보를 합쳐 점수를 매김 */
 const keyOf=o=>o.t==='n'?(o.d===1?'n1':o.d===4&&!o.stem?'head':'n'+o.d):o.t==='r'?(o.d<=2?'r1':'r'+o.d):o.t==='a'?{s:'sharp',f:'flat',n:'nat'}[o.a]:o.t==='b'&&o.k==='|'?'bar':o.t==='arc'?'arc':null;
-function classify(G){const C=rules(G),H=root.HN;if(!H||G.length>7)return C;const B=box(G.flatMap(f=>f.P)),mx=Math.max(B.w,B.h);if(mx<.45||mx>9||C.some(c=>c.t==='b'&&c.k!=='|'))return C;
+/* 쉼표는 폭이 좁음: 넓은 모양(꼬리 묶음 등)은 쉼표로 보지 않음 */
+const thinR=(q,b)=>q.t!=='r'||q.d<4||(b.w<=2.3&&b.w<=1.25*b.h+.35);
+function classify(G){const B=box(G.flatMap(f=>f.P));return classify0(G)}
+function classify0(G){const C=rules(G),H=root.HN;if(!H||G.length>7)return C;const B=box(G.flatMap(f=>f.P)),mx=Math.max(B.w,B.h);if(mx<.45||mx>9||C.some(c=>c.t==='b'&&c.k!=='|'))return C;
  const r=H.run(G.map(f=>f.raw)),p=r.p,O=[],have={};if(C.some(c=>c.t==='erase')){if(H.CL.every(k=>k==='junk'||k==='arc'||k==='head'||k==='r1'||p[k]<.6))return C;C.splice(0,C.length,...C.filter(c=>c.t!=='erase'))}
  for(const c of C){const k=keyOf(c);if(!k||c.tap){O.push(c);continue}const q=k==='bar'||k==='arc'?Math.max(p[k],p.bar>.4&&k==='bar'?.8:0):p[k];if(have[k])continue;have[k]=1;O.push({...c,sc:q<.1?c.sc*.42:Math.min(.98,.42*c.sc+.56*q+.02)})}
  if(!have.bar&&p.bar>.55&&B.h>=2.6&&B.y0<1.3&&B.y1>2.7&&B.w<.45*B.h)O.push({sc:.4+.5*p.bar,t:'b',k:'|',x:B.cx});
@@ -373,7 +376,7 @@ function rhythm(doc,p,st,strokes,made){const sp=spOf(doc),done=new Set(),wait=ne
   if(ids.length===2){const dg=i=>{const u=RS[i],q=box(u),A=u[0],Z=u[u.length-1],c=hyp(A[0]-Z[0],A[1]-Z[1]);return c>.88*plen(u)&&q.h>=.5&&q.h<=2&&q.w>=.4*q.h&&q.h>=.4*q.w?{b:q,s:Math.sign((A[0]-Z[0])*(A[1]-Z[1]))}:null},[a,b]=ids.map(dg);if(a&&b&&a.s!==b.s&&hyp(a.b.cx-b.b.cx,a.b.cy-b.b.cy)<.45){const it={id:nid(),t:'n',p,s:st.i,x:((a.b.cx+b.b.cx)/2-.59)*sp,d:4,ps:[{pos:Math.max(-9,Math.min(17,Math.round(a.b.cy+b.b.cy)))}],xh:1,hw:1};doc.items.push(it);made.push({it});ids.forEach(i=>done.add(i));continue}}
   if(ids.some(i=>!K[i]))continue;
   // 제대로 된 음표·쉼표·임시표 모양이면 빗금 리듬으로 보지 않음(빈 머리를 ㄷ자 꼬리로 잘못 보던 것 방지)
-  const bb=box(ids.flatMap(i=>U[i])),und=o=>o>bb.x0-1.1&&o<bb.x1+.6;if(root.HN&&!ids.some(i=>K[i].k==='slash')&&!notes().some(i=>i.sl&&und(nx(i)))&&!K.some((k,i)=>k&&k.k==='slash'&&!ids.includes(i)&&und(k.b.cx)&&k.b.cy>bb.y1-.6)&&!U.some((u,i)=>{if(ids.includes(i))return false;const q=box(u);return q.h<1.6&&q.w<1.3&&und(q.cx)&&q.cy>bb.y1-.6})){const r=recognize(ids.map(i=>U[i])),q=r.syms[0];if(q&&!r.left.length&&r.syms.every(z=>z.sc>=.52&&((z.t==='n'&&(z.d===1||z.stem))||z.t==='a'||z.t==='r'||z.t==='beam'))&&!(q.t==='r'&&ids.length===1&&K[ids[0]].k==='roof'&&q.sc<.8))continue}
+  const bb=box(ids.flatMap(i=>U[i])),und=o=>o>bb.x0-1.1&&o<bb.x1+.6;if(root.HN&&!ids.some(i=>K[i].k==='slash')&&!notes().some(i=>i.sl&&und(nx(i)))&&!K.some((k,i)=>k&&k.k==='slash'&&!ids.includes(i)&&und(k.b.cx)&&k.b.cy>bb.y1-.6)&&!U.some((u,i)=>{if(ids.includes(i))return false;const q=box(u);return q.h<1.6&&q.w<1.3&&und(q.cx)&&q.cy>bb.y1-.6})){const r=recognize(ids.map(i=>U[i])),q=r.syms[0];if(q&&!r.left.length&&r.syms.every(z=>z.sc>=.52&&((z.t==='n'&&(z.d===1||z.stem))||z.t==='a'||z.t==='r'||z.t==='beam'))&&!(q.t==='r'&&ids.length===1&&K[ids[0]].k==='roof'&&(q.sc<.8||(K[ids[0]].legs.length>1&&K[ids[0]].b.w>=1))))continue}
   if(!ids.some(i=>K[i].k==='roof'||K[i].k==='hook')){const r=recognize(ids.map(i=>U[i])),q=r.syms[0];
    if(r.syms.length===1&&q.idx.length===ids.length&&((q.t==='a'&&q.sc>=.7)||(q.t==='b'&&q.sc>=.9)||(q.t==='r'&&q.sc>=.88)||q.t==='beam')){
     // 빗금 위로 길게 내려온 기둥은 세로줄이 아님
@@ -415,7 +418,7 @@ function rhythm(doc,p,st,strokes,made){const sp=spOf(doc),done=new Set(),wait=ne
 let RAW=[];const RT=60000,clsOf=(H,S,sp,top)=>{const r=H.run(S.map(s=>s.map(([x,y])=>[x/sp,(y-top)/sp]))),k=H.CL.reduce((a,b)=>r.p[b]>r.p[a]?b:a);return{k,v:r.p[k],p:r.p}};
 function remember(doc,p,st,q,S,it,undo){const now=Date.now();RAW=RAW.filter(r=>now-r.t<RT&&r.doc===doc).slice(-40);RAW.push({doc,p,st,s:S,t:now,it,x:it&&it.x,d:it&&it.d,n:it&&it.ps?it.ps.length:0,ps:it&&it.ps?it.ps[0].pos:0,k:keyOf(q),undo})}
 const fresh=(doc,r)=>r.it?doc.items.includes(r.it)&&(r.undo||(r.it.x===r.x&&r.it.d===r.d&&!r.it.bm&&(!r.it.ps||(r.it.ps.length===r.n&&r.it.ps[0].pos===r.ps)))):r.undo;
-function rejoin(doc,p,strokes){const H=root.HN;if(!H||!RAW.length)return strokes;const sp=spOf(doc),S=staves(doc),now=Date.now(),R=RAW.filter(r=>r.doc===doc&&r.p===p&&now-r.t<RT&&fresh(doc,r));if(!R.length)return strokes;
+function rejoin(doc,p,strokes){const H=root.HN;if(!H||!RAW.length)return strokes;const sp=spOf(doc),S=staves(doc),now=Date.now(),R=RAW.filter(r=>r.doc===doc&&r.p===p&&!r.nj&&now-r.t<RT&&fresh(doc,r));if(!R.length)return strokes;
  if(strokes.length===1){const b=box(strokes[0]),mx=Math.max(b.w,b.h)/sp,q=strokes[0].map(([x,y])=>[x/sp,y/sp]);
   if(mx<.42)return strokes; // 나중에 찍은 점
   const f=feats(q);if(f.b.w>2&&turns(f.P,0,.22)>=5)return strokes; // 문질러 지우기
@@ -424,7 +427,7 @@ function rejoin(doc,p,strokes){const H=root.HN;if(!H||!RAW.length)return strokes
  // 새 획만으로 이미 온전한 기호면 그대로 둠
  const top=S[hit[0].st].top,mb=box(strokes.flat()),me=clsOf(H,strokes,sp,top),ink=doc.items.filter(i=>i.t==='ink'&&i.p===p&&hit.some(r=>near(i.pts,r.s))&&strokes.some(s=>near(s,[i.pts])));
  let best=null;const tries=hit.map(r=>[r]);if(hit.length===2)tries.push(hit);if(hit.length===3)tries.push(hit);
- for(const g of tries)for(const extra of ink.length?[ink,[]]:[[]]){const old=[...g.flatMap(r=>r.s),...extra.map(i=>i.pts)];if(old.length+strokes.length>7)continue;const all=[...old,...strokes],b=box(all.flat());if(b.h>7.5*sp||b.w>5*sp)continue;const u=clsOf(H,all,sp,top);if(/^(junk|dot|arc|bar|r1|head)$/.test(u.k)||u.v<.5)continue;
+ for(const g of tries)for(const extra of ink.length?[ink,[]]:[[]]){const old=[...g.flatMap(r=>r.s),...extra.map(i=>i.pts)];if(old.length+strokes.length>7)continue;const all=[...old,...strokes],b=box(all.flat());if(b.h>7.5*sp||b.w>5*sp)continue;const u=clsOf(H,all,sp,top);if(/^(junk|dot|arc|bar|r1|head)$/.test(u.k)||u.v<.5)continue;if(/^r\d/.test(u.k)&&(b.w>2.3*sp||b.w>1.25*b.h+.35*sp))continue;
   const was=g.map(r=>r.k),hd=was.some(k=>/^(head|n)/.test(k)&&k!=='nat');
   if(hd&&/^n\d/.test(u.k)&&(me.k==='head'||me.k==='n1')&&me.v>.5&&Math.max(mb.w,mb.h)<2.4*sp&&mb.h<1.4*sp){const hb=g.find(r=>/^(head|n\d)/.test(r.k)),y=S[hb.st].top+hb.it.ps[0].pos*sp/2;if(Math.abs(mb.cy-y)<2.2*sp&&!(hb.k==='head'))continue;if(hb.k==='head'||hb.k==='n1')continue} // 화음 머리
   if(/^n\d/.test(me.k)&&me.v>.7&&strokes.length>1)continue;
@@ -434,11 +437,52 @@ function rejoin(doc,p,strokes){const H=root.HN;if(!H||!RAW.length)return strokes
  best.g.forEach(r=>{if(r.undo)r.undo();else doc.items=doc.items.filter(i=>i!==r.it)});doc.items=doc.items.filter(i=>!best.extra.includes(i));RAW=RAW.filter(r=>!best.g.includes(r));best.all.solid=1;return best.all}
 
 /* 인식 결과를 악보에 적용. strokes는 페이지 좌표. 돌려주는 값: 새로 생긴 것·남은 획 */
+/* 머리 · 기둥 · 묶음 줄을 떨어뜨려 그린 글씨: 서로의 자리로 짝을 지음. 쓴 획 번호를 돌려줌 */
+function sticks(doc,p,st,strokes,made,one){const sp=spOf(doc),used=new Set();if(strokes.length<(one?2:3))return used;const U=strokes.map(s=>s.map(([x,y])=>[x/sp,(y-st.top)/sp])),K=U.map(kindOf);
+ const F=U.map((u,i)=>{const P=resample(u),b=box(P),L=plen(P),a=P[0],z=P[P.length-1],ch=hyp(a[0]-z[0],a[1]-z[1]),mx=Math.max(b.w,b.h),o={i,P,b,L,ch,mx};
+  if(b.h>=1.3&&b.w<=.42*b.h+.12&&L<=1.3*b.h)o.k='V';
+  else if(K[i]&&K[i].k==='roof'&&K[i].legs.length>1)o.k='roof';
+  else if(b.w>=1.05&&b.h<=.8*b.w&&L<=1.12*ch+.05)o.k='beam';
+  else if(mx<=1.7&&!(K[i]&&(K[i].k==='slash'||K[i].k==='back'))&&(mx<.42||L>=1.7*mx||(mx<.75&&L>=1.25*ch+.1)))o.k='dot';return o});
+ const V=F.filter(f=>f.k==='V').map(f=>{const t=f.P.reduce((a,q)=>q[1]<a[1]?q:a),e=f.P.reduce((a,q)=>q[1]>a[1]?q:a);return{i:f.i,t,e}}),D=F.filter(f=>f.k==='dot'),B=F.filter(f=>f.k==='beam'||f.k==='roof');if(!D.length||!(V.length||B.length))return used;
+ const ex=doc.items.filter(i=>i.p===p&&i.s===st.i&&i.t==='n').map(i=>i.x/sp+.59);
+ const yAt=(f,x)=>{let m=null,d=9;for(const q of f.P){const e=Math.abs(q[0]-x);if(e<d-.02||(e<d+.12&&m&&f.k==='roof'&&q[1]<m[1])){d=Math.min(d,e);m=q}}return m[1]};
+ const ringy=f=>{if(f.mx<.42||!root.HN)return false;const q=root.HN.run([U[f.i]]).p;return q.n1>q.head+q.dot};
+ const cost=(E,o,f)=>{const dx=Math.abs(f.b.cx-E[0])-Math.min(.35,f.b.w/2),dy=E[1]<o[1]?f.b.cy-E[1]:E[1]-f.b.cy;/* 아래로 음수: 기둥 끝을 지나친 거리 */const g=dy<0?Math.max(0,-dy-f.b.h/2):Math.max(0,dy-.35);return dx>.72||g>1.15?9:Math.max(0,dx)+.8*g};
+ const pos=y=>Math.max(-9,Math.min(17,Math.round(y*2))),busy=new Set();
+ const pair=(E)=>{/* E: [{끝, 반대쪽}] → 머리 하나씩 */const C=[];E.forEach((e,a)=>D.forEach((f,b)=>{if(busy.has(f.i))return;const c=cost(e.foot,e.tip,f);if(c<2)C.push([c,a,b])}));C.sort((x,y)=>x[0]-y[0]);const r=[],s=new Set();for(const[c,a,b]of C)if(!r[a]&&!s.has(b)){r[a]=D[b];s.add(b)}return r};
+ const add=(f,d,x,extra,q)=>{const it={id:nid(),t:'n',p,s:st.i,x:(x-.59)*sp,d,ps:[{pos:pos(f.b.cy)}],hw:1,...extra},ac=(doc._acc||[]).filter(a=>a.p===p&&a.s===st.i&&x>a.x-.2&&x-a.x<5&&Math.abs(a.pos-it.ps[0].pos)<=3).pop();if(ac){it.ps[0].a=ac.a;doc._acc=doc._acc.filter(a=>a!==ac)}doc.items.push(it);made.push({it});return it};
+ // 1) 묶음 줄 아래(위)에 매달린 기둥들. 겹줄은 한 모둠
+ const seen=new Set(),att=b=>{const L=[];if(b.k==='roof'){K[b.i].legs.forEach(l=>L.push({foot:l.foot,tip:l.top,i:-1}))}V.forEach(v=>{if(busy.has(v.i)||v.t[0]<b.b.x0-.6||v.t[0]>b.b.x1+.6)return;const yt=yAt(b,v.t[0]),ye=yAt(b,v.e[0]),a=Math.abs(v.t[1]-yt),c=Math.abs(v.e[1]-ye);if(Math.min(a,c)>.75)return;const up=a<=c;if(L.some(l=>Math.abs(l.tip[0]-(up?v.t:v.e)[0])<.35))return;L.push(up?{foot:v.e,tip:v.t,i:v.i}:{foot:v.t,tip:v.e,i:v.i})});return L.sort((x,y)=>x.tip[0]-y.tip[0])};
+ for(const b of B.slice().sort((x,y)=>y.b.w-x.b.w)){if(seen.has(b.i))continue;const L=att(b);if(L.length<2)continue;const up=L.filter(l=>l.tip[1]<l.foot[1]).length*2>=L.length;if(L.some(l=>(l.tip[1]<l.foot[1])!==up))continue;const H=pair(L);if(L.some((l,i)=>!H[i]))continue;if(H.some(h=>ex.some(x=>Math.abs(x-h.b.cx)<.7)))continue;
+  const more=B.filter(o=>o!==b&&!seen.has(o.i)&&o.k==='beam'&&o.b.x0>b.b.x0-.7&&o.b.x1<b.b.x1+.7&&Math.abs(o.b.cy-yAt(b,o.b.cx))<1.4),id=nid();
+  const items=L.map((l,i)=>{const n=1+more.filter(o=>l.tip[0]>o.b.x0-.45&&l.tip[0]<o.b.x1+.45).length;return add(H[i],n>1?16:8,H[i].b.cx,{bm:id})});
+  [b,...more].forEach(o=>{seen.add(o.i);used.add(o.i)});L.forEach((l,i)=>{if(l.i>=0){used.add(l.i);busy.add(l.i)}busy.add(H[i].i);used.add(H[i].i)});
+  // 화음: 같은 기둥에 붙은 다른 머리
+  D.forEach(f=>{if(busy.has(f.i)||f.mx<.3)return;L.forEach((l,i)=>{if(busy.has(f.i))return;const y0=Math.min(l.foot[1],l.tip[1]),y1=Math.max(l.foot[1],l.tip[1]);if(Math.abs(f.b.cx-l.foot[0])-f.b.w/2<.3&&f.b.cy>y0&&f.b.cy<y1&&Math.abs(f.b.cy-H[i].b.cy)>.7){items[i].ps.push({pos:pos(f.b.cy)});busy.add(f.i);used.add(f.i)}})})}
+ // 2) 기둥 하나 + 떨어진 머리 + 끝에 달린 꼬리
+ for(const v of V){if(busy.has(v.i))continue;let best=null;for(const[foot,tip]of[[v.e,v.t],[v.t,v.e]])for(const f of D){if(busy.has(f.i))continue;const c=cost(foot,tip,f);if(c<1.5&&(!best||c<best.c))best={c,f,foot,tip}}if(!best)continue;const rg=ringy(best.f);if(rg&&!one)continue;
+  const len=Math.abs(best.foot[1]-best.tip[1]),fl=F.filter(o=>o.i!==v.i&&o.i!==best.f.i&&!busy.has(o.i)&&!used.has(o.i)&&o.k!=='V'&&o.mx>=.45&&o.b.h<=2.7&&o.b.w<=2.2&&!(o.k==='dot'&&o.mx<.6)&&[o.P[0],o.P[o.P.length-1]].some(q=>Math.abs(q[0]-best.tip[0])<.5&&Math.abs(q[1]-best.tip[1])<Math.min(1.7,.6*len)+.1)&&Math.max(o.b.x1-best.tip[0],best.tip[0]-o.b.x0)>.3);
+  if(!fl.length&&one&&best.c<.95&&!(root.HN&&(q=>q.r8+q.r16+q.r4+q.sharp+q.flat+q.nat>.5)(root.HN.run([U[v.i],U[best.f.i]]).p))&&(!(v.t[1]<.4&&v.e[1]>3.6)||best.c<.4)&&!ex.some(x=>Math.abs(x-best.f.b.cx)<.7)){const it=add(best.f,rg?2:4,best.f.b.cx,{tip:[best.tip[0]*sp,st.top+best.tip[1]*sp]});remember(doc,p,st.i,{t:'n',d:it.d,stem:1},[v,best.f].map(o=>strokes[o.i]),it);[v,best.f].forEach(o=>{busy.add(o.i);used.add(o.i)});continue}
+  if(rg||!fl.length||fl.length>2||ex.some(x=>Math.abs(x-best.f.b.cx)<.7))continue;const S=[v,best.f,...fl].map(o=>strokes[o.i]);
+  // 곁에 설명 안 된 획이 남으면 통째로 알아보는 쪽에 맡김
+  if(F.some(o=>o.i!==v.i&&o!==best.f&&!fl.includes(o)&&!busy.has(o.i)&&!used.has(o.i)&&o.mx>=.42&&[F[v.i],...fl].some(z=>minDist(o.P,z.P)<.4)))continue;
+  // 신경망이 임시표·쉼표라고 확신하면 양보
+  if(root.HN){const q=root.HN.run([v,best.f,...fl].map(o=>U[o.i])).p;if(q.sharp+q.nat+q.flat+q.r8+q.r16+q.r4>.8&&best.c<.12)continue;if(fl.length===1&&q.n16>.8&&best.c<.3)continue}
+  const it=add(best.f,fl.length>1?16:8,best.f.b.cx,{tip:[best.tip[0]*sp,st.top+best.tip[1]*sp]});remember(doc,p,st.i,{t:'n',d:it.d,stem:1},S,it);[v,best.f,...fl].forEach(o=>{busy.add(o.i);used.add(o.i)})}
+ return used}
+/* 잠깐 쉬었다 이어 그린 것: 조금 전에 바뀐 머리 · 기둥을 획으로 되돌려 함께 짝을 지어 봄 */
+function again(doc,p,strokes,made){if(!strokes.length)return strokes;const sp=spOf(doc),now=Date.now(),b=box(strokes.flat()),m=1.6*sp,inn=q=>q.x1>b.x0-m&&q.x0<b.x1+m&&q.y1>b.y0-2*m&&q.y0<b.y1+2*m,R=RAW.filter(r=>r.doc===doc&&r.p===p&&r.it&&(!r.undo||r.nj)&&now-r.t<25000&&fresh(doc,r)&&(r.it.t==='n'||r.it.t==='b'||r.it.t==='r')&&inn(box(r.s.flat()))),K=doc.items.filter(i=>i.t==='ink'&&i.p===p&&inn(box(i.pts)));if(!R.length&&!K.length)return strokes;
+ const cy=b.cy,c=staves(doc).filter(s=>s.clef!=='tab').sort((x,y)=>Math.abs(cy-x.top-2*sp)-Math.abs(cy-y.top-2*sp))[0];if(!c)return strokes;const O=[...R.filter(r=>r.st===c.i).map(r=>({it:r.it,s:r.s,r})),...K.map(i=>({it:i,s:[i.pts]}))];if(!O.length)return strokes;
+ const all=[],own=[];O.forEach(o=>o.s.forEach(s=>{all.push(s);own.push(o)}));strokes.forEach(s=>{all.push(s);own.push(null)});const base=doc.items.filter(i=>!O.some(o=>o.it===i&&!o.r?.nj)),tmp={...doc,items:base.slice(),_acc:(doc._acc||[]).slice()},mk=[],keep=RAW.slice(),used=sticks(tmp,p,c,all,mk,1);
+ const nw=[...used].filter(i=>!own[i]),od=[...new Set([...used].filter(i=>own[i]).map(i=>own[i]))];if(!nw.length||!od.length||od.some(o=>o.s.some(s=>!used.has(all.indexOf(s))))){RAW=keep;return strokes}
+ const add=tmp.items.filter(i=>!base.includes(i));od.forEach(o=>o.r?.nj&&o.r.undo());doc.items=[...doc.items.filter(i=>!od.some(o=>o.it===i&&!o.r?.nj)),...add];doc._acc=tmp._acc;RAW=RAW.filter(r=>!od.some(o=>o.r===r)).map(r=>r.doc===tmp?{...r,doc}:r);add.forEach(it=>made.push({it}));return strokes.filter((_,i)=>!nw.includes(all.length-strokes.length+i))}
 function apply(doc,p,strokes){const sp=spOf(doc),S=staves(doc);const by={};
  strokes.forEach((s,i)=>{const b=box(s);let m=null,md=1e9;for(const st of S){const c=st.top+(st.lines-1)*sp/2,d=Math.abs(b.cy-c);if(d<md){md=d;m=st}}(by[m.i]=by[m.i]||[]).push(i)});
- const made=[],left=[];let changed=0;const n0=strokes.length;strokes=rejoin(doc,p,strokes);const solid=strokes.solid;
+ const made=[],left=[];let changed=0;const n0=strokes.length;strokes=again(doc,p,strokes,made);if(made.length)changed++;if(!strokes.length)return{made,left,changed};strokes=rejoin(doc,p,strokes);const solid=strokes.solid;
  if(!solid)strokes=late(doc,p,strokes,made);if(made.length)changed++;if(!solid)strokes=pool(doc,p,strokes);for(const k in by)delete by[k];strokes.forEach((s,i)=>{const b=box(s);let m=null,md=1e9;for(const st of S){const c=st.top+(st.lines-1)*sp/2,d=Math.abs(b.cy-c);if(d<md){md=d;m=st}}(by[m.i]=by[m.i]||[]).push(i)});
  for(const k in by){const st=S[k],ids=by[k];if(st.clef==='tab'){left.push(...ids.map(i=>strokes[i]));continue}
+  if(!solid){const G=sticks(doc,p,st,ids.map(i=>strokes[i]),made);if(G.size){changed++;const k1=ids.filter((_,j)=>!G.has(j));ids.length=0;ids.push(...k1);if(!ids.length)continue}}
   if(!solid){const R=rhythm(doc,p,st,ids.map(i=>strokes[i]),made);
    // 꼬리·기둥으로 보고 기다리게 한 획이 곁의 획과 합쳐 온전한 음표·쉼표면 그대로 인정
    if(R.wait.size){const A=ids.map((_,j)=>j).filter(j=>!R.done.has(j)||R.wait.has(j)),z=recognize(A.map(j=>strokes[ids[j]].map(([x,y])=>[x/sp,(y-st.top)/sp])));for(const q of z.syms){const w=q.idx.map(i=>A[i]);if(w.some(j=>R.wait.has(j))&&((q.t==='n'&&q.stem&&q.sc>=.7&&q.idx.length>1)||(q.t==='r'&&q.sc>=.8)||(q.t==='b'&&q.k==='|'&&q.sc>=.84)))w.forEach(j=>{R.wait.delete(j);R.done.delete(j)})}}
@@ -462,10 +506,10 @@ function apply(doc,p,strokes){const sp=spOf(doc),S=staves(doc);const by={};
     fail();continue}
    if(q.t==='b'){const c=U[q.idx[0]],b=box(c);
     if(q.k==='|'&&q.idx.length===1){const h=notes().filter(i=>i.d<=4&&!i.tip).map(i=>({i,e:Math.min(...i.ps.map(z=>Math.min(Math.abs(z.pos/2-b.y0),Math.abs(z.pos/2-b.y1))))})).filter(o=>o.e<.95&&Math.abs(nx(o.i)-b.cx)<1.2).sort((a,z)=>a.e-z.e)[0];
-     if(h&&h.i.hw){const y=h.i.ps[0].pos/2;h.i.tip=[b.cx*sp,st.top+(Math.abs(b.y0-y)<Math.abs(b.y1-y)?b.y1:b.y0)*sp];if(h.i.d===1)h.i.d=2;changed++;made.push({it:h.i});continue}
+     if(h&&h.i.hw){const y=h.i.ps[0].pos/2;h.i.tip=[b.cx*sp,st.top+(Math.abs(b.y0-y)<Math.abs(b.y1-y)?b.y1:b.y0)*sp];if(h.i.d===1)h.i.d=2;{const o=RAW.find(r=>r.it===h.i);if(o){o.s=[...o.s,strokes[ids[q.idx[0]]]];o.d=h.i.d;o.t=Date.now()}}changed++;made.push({it:h.i});continue}
      const two=q.sc>.6&&here().concat(doc.items.filter(i=>i.p===p&&i.t==='b'&&i.src&&i.src.s===st.i)).find(i=>i.t==='b'&&i.k==='|'&&i.src&&Date.now()-i.src.t<4000&&Math.abs(i.src.x-b.cx)<1.3);
      if(two){two.k='||';two.x=Math.min(X1,Math.max(two.x,b.cx*sp));{const o=RAW.find(r=>r.it===two);if(o){RAW=RAW.filter(r=>r!==o);remember(doc,p,st.i,q,[...o.s,strokes[ids[q.idx[0]]]],two)}}changed++;made.push({it:two});continue}}const hs=notes().find(i=>i.d===1&&Math.abs(nx(i)-b.cx)<1.5&&i.ps.some(z=>Math.min(Math.abs(z.pos/2-b.y0),Math.abs(z.pos/2-b.y1))<.9));
-    if(hs&&q.k==='|'&&q.idx.length===1){hs.d=2;changed++;made.push({it:hs});continue}
+    if(hs&&q.k==='|'&&q.idx.length===1){hs.d=2;{const o=RAW.find(r=>r.it===hs);if(o){o.s=[...o.s,strokes[ids[q.idx[0]]]];o.d=2;o.t=Date.now()}}changed++;made.push({it:hs});continue}
     if(q.sc<.6){const h2=notes().find(i=>Math.abs(nx(i)-b.cx)<1.3);if(h2){changed++;continue}fail();continue}
     const it={id:nid(),t:'b',p,s:st.i-st.k,x:Math.min(X1,q.x*sp),k:q.k,src:{s:st.i,x:b.cx,y0:b.y0,y1:b.y1,t:Date.now()}};if(X1-it.x<sp*1.2)it.x=X1;doc.items.push(it);remember(doc,p,st.i,q,q.idx.map(i=>strokes[ids[i]]),it);made.push({it});changed++;continue}
    if(q.t==='a'){const c=notes().filter(i=>nx(i)>q.x-.2&&nx(i)-q.x<5).sort((a,b)=>a.x-b.x)[0];
@@ -480,11 +524,11 @@ function apply(doc,p,strokes){const sp=spOf(doc),S=staves(doc);const by={};
    if(q.t==='beam'){const id=nid();q.notes.forEach(z=>put(z.d,z.pos,z.x,{bm:id}));continue}
    if(q.t==='n'){if(q.tap){const rb=doc.items.find(i=>i.t==='b'&&i.p===p&&(i.k==='||'||i.k==='|]')&&Math.abs(i.x/sp-.3-q.x)<1.6&&q.pos>=1&&q.pos<=7);if(rb){rb.k=q.x<rb.x/sp-.3?':|':'|:';if(rb.k==='|:')rb.x-=.55*sp;changed++;made.push({it:rb});continue}if(doc.items.some(i=>i.t==='b'&&i.p===p&&(i.k===':|'||i.k==='|:')&&Math.abs(i.x/sp-q.x)<2&&q.pos>=1&&q.pos<=7)){changed++;continue}
       const l=here().filter(i=>(i.t==='n'||i.t==='r')&&q.x-nx(i)>.7&&q.x-nx(i)<2.4).sort((a,b)=>b.x-a.x)[0];
-      if(l&&(l.t==='r'||l.ps.some(z=>Math.abs(z.pos-q.pos)<=2))){l.dot=1;changed++;made.push({it:l});continue}}
+      if(l&&(l.t==='r'||l.ps.some(z=>Math.abs(z.pos-q.pos)<=2))){const w0=l.dot;l.dot=1;changed++;made.push({it:l});remember(doc,p,st.i,q,q.idx.map(i=>strokes[ids[i]]),l,()=>{if(!w0)delete l.dot});RAW[RAW.length-1].nj=1;continue}}
      // 기둥을 먼저 그려 세로줄이 된 것을 음표로 되돌림
      let tip=q.tip,d=q.d;if(!tip){const bi=doc.items.findIndex(b=>b.t==='b'&&b.p===p&&b.src&&b.src.s===st.i&&Date.now()-b.src.t<4000&&Math.abs(b.src.x-q.x)<1.25&&Math.min(Math.abs(b.src.y0-q.pos/2),Math.abs(b.src.y1-q.pos/2))<.9);
       if(bi>=0){const b=doc.items[bi].src;doc.items.splice(bi,1);tip=[b.x,Math.abs(b.y0-q.pos/2)<Math.abs(b.y1-q.pos/2)?b.y1:b.y0];if(d===1)d=2}}
-     const im=put(d,q.pos,q.x,null,tip);if(im.hw&&made[made.length-1].alts)remember(doc,p,st.i,q,q.idx.map(i=>strokes[ids[i]]),im)}}}
+     const im=put(d,q.pos,q.x,null,tip);if(im.hw&&(made[made.length-1].alts||(q.tap&&im.ps.length===1)))remember(doc,p,st.i,q,q.idx.map(i=>strokes[ids[i]]),im)}}}
  if(left.length&&made.length){const r=late(doc,p,left,made);left.length=0;left.push(...r)}
  return{made,left,changed}}
 
