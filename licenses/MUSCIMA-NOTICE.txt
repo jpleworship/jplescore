@@ -1,0 +1,11 @@
+js/hand.js (handwriting recognition weights)
+
+Trained in part on:
+- MUSCIMA++ v2.0 — Jan Hajič jr., Pavel Pecina, "The MUSCIMA++ Dataset for Handwritten Optical Music Recognition", ICDAR 2017. https://github.com/OMR-Research/muscima-pp
+- CVC-MUSCIMA — Alicia Fornés, Anjan Dutta, Albert Gordo, Josep Lladós, "CVC-MUSCIMA: A Ground-truth of Handwritten Music Score Images for Writer Identification and Staff Removal", IJDAR 2012.
+
+License: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Changes: symbols were cut out, turned into pen strokes, distorted and mixed with synthetic data to train a small neural network.
+The weights in js/hand.js are shared under the same CC BY-NC-SA 4.0 license (non-commercial use only).

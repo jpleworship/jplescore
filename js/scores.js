@@ -49,3 +49,7 @@ async function seed(){if(SC.length||localStorage.getItem(LS+'seed'))return;try{l
  const tie=doc.items.filter(i=>i.t==='n'&&i.s===1&&i.dot)[0];if(tie)tie.tie=1;
  NT.tidy(doc);const m=base({id:'ex-staff',kind:'staff',ex:1,title:'Amazing Grace 멜로디',artist:'예시 오선지',key:'G',bpm:76,time:'3/4',doc});await saveScore(m);
  const st={id:'ex-set',title:'예시 연주목록',date:'',items:[{s:c.id},{s:m.id}],at:Date.now()};await DB.put('sets',st);SETS.push(st)}
+
+/* 제이플워십 예시 악보: 이미 쓰던 기기에도 한 번만 넣음(지우면 다시 넣지 않음) */
+async function seedJ(){if(localStorage.getItem(LS+'seedJ')||byId('ex-jple1'))return;const r=await fetch('ex/jple1.pdf');if(!r.ok)return;await addPdf(await r.arrayBuffer(),{id:'ex-jple1',ex:1,title:'나를 크게하심',artist:'오지언 · 제이플워십',key:'Ab',bpm:66,time:'4/4'});
+ const s=SETS.find(s=>s.id==='ex-set');if(s&&!s.items.some(i=>i.s==='ex-jple1')){s.items.push({s:'ex-jple1'});await DB.put('sets',s)}try{localStorage.setItem(LS+'seedJ','1')}catch(e){}}
