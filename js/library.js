@@ -1,5 +1,6 @@
 /* 목록 · 연주목록 · 공유 · 설정 */
 const VERS=[
+ ['1.4','2026.12.31',['새 앱 아이콘','다듬은 인트로','공이 튀는 메트로놈','너비를 정하는 글상자','올가미 새 모양','Song Form 순서 끌기','도장 새로 정리']],
  ['1.3','2026.12.31',['올가미','바로 쓰는 글상자','음악 기호 도장 110여 종','악보 간격 정리','계속 울리는 메트로놈','Song Form 고치기','다크모드']],
  ['1.2','2026.12.31',['모양 넣기 · 가리기','글자 흰 바탕','곡 진행 순서줄','다음 곡 표시','첫 음 · 조율']],
  ['1.1','2026.12.31',['자동 업데이트']],
@@ -94,7 +95,7 @@ async function importPack(buf){const Z=await new Promise((r,j)=>fflate.unzip(new
 const KN={' ':'스페이스',ArrowRight:'→',ArrowLeft:'←',ArrowDown:'↓',ArrowUp:'↑',PageDown:'PageDown',PageUp:'PageUp'};
 /* 로고 디자인 */
 function logoDlg(){const c=introGet(),m=modal('로고 디자인',`<div id="lgP"></div><div class="lgd">${INTRO_D.map(d=>`<button data-d="${d[0]}" aria-label="${d[2]}"><i style="-webkit-mask-image:url(logo/${d[0]}.png);mask-image:url(logo/${d[0]}.png);aspect-ratio:${d[1]}"></i></button>`).join('')}</div><div class="lgc">${INTRO_C.map(k=>`<button class="dot" data-k="${k}" style="--c:${k}" aria-label="색 ${k}"></button>`).join('')}</div>`,{cls:'sm',foot:`<button class="btn" id="lgV">${I('player-play')}미리 보기</button><button class="btn pri" id="lgO">적용</button>`});
- const dr=()=>{m.$('#lgP').innerHTML=introHtml(c.d,c.c);m.querySelectorAll('[data-d]').forEach(b=>{b.classList.toggle('on',b.dataset.d===c.d);b.style.color=c.c});m.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===c.c))};dr();m.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{c.d=b.dataset.d;dr()});m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{c.c=b.dataset.k;dr()});
+ let dn=0;const dr=()=>{const my=++dn;introArt(c.d,c.c).then(k=>{if(my===dn)m.$('#lgP').replaceChildren(k)}).catch(()=>{});m.querySelectorAll('[data-d]').forEach(b=>{b.classList.toggle('on',b.dataset.d===c.d);b.style.color=c.c});m.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===c.c))};dr();m.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{c.d=b.dataset.d;dr()});m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{c.c=b.dataset.k;dr()});
  m.$('#lgV').onclick=()=>introPlay(c.d,c.c);m.$('#lgO').onclick=()=>{try{localStorage.setItem('jplescore.logo',JSON.stringify(c))}catch(e){}logo2();m.close();toast('로고를 바꿨어요')}}
 document.querySelectorAll('#home .logo,#home .logo2').forEach(e=>{e.style.cursor='pointer';e.onclick=()=>{TAB='scores';SP.id=null;SP.edit=false;$('q').value='';renderList();scrollTo(0,0);$('list')?.scrollTo?.(0,0)}});
 const logo2=()=>{const c=introGet(),e=document.querySelector('.logo2'),d=INTRO_D.find(d=>d[0]===c.d);e.style.webkitMaskImage=e.style.maskImage=`url(logo/${c.d}.png)`;e.style.aspectRatio=d[1];e.style.setProperty('--lc',c.c)};logo2();

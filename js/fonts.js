@@ -6,7 +6,13 @@ const tfName=id=>(TF.find(f=>f[0]===id)||[0,'프리텐다드'])[1];
 const tfCss=o=>`${o.it?'italic ':''}${o.bd===0?500:700} 100px ${o.f?`"JF-${o.f}",`:''}Pretendard,sans-serif`;
 const tfNeed=L=>[...new Set((L||[]).filter(o=>o.t==='t'&&o.f&&!tfOk[o.f]).map(o=>o.f))];
 const tfC=document.createElement('canvas').getContext('2d');
-const txLines=o=>String(o.v||' ').split('\n'),txW=o=>{tfC.font=tfCss(o);return Math.max(.6,...txLines(o).map(l=>tfC.measureText(l).width/100))*o.s};
+const TXP=.12,TXL={k:'',v:null};
+/* 상자 너비가 정해져 있으면 그 안에서 줄을 바꿈(띄어쓴 곳에서, 한 낱말이 길면 글자에서) */
+const txLines=o=>{const v=String(o.v||' ');if(!o.bw)return v.split('\n');const css=tfCss(o),k=css+'|'+o.bw+'|'+o.s+'|'+!!tfOk[o.f]+'|'+v;if(TXL.k===k)return TXL.v;tfC.font=css;const W=(o.bw-2*TXP*o.s)/o.s*100,w=t=>tfC.measureText(t).width,out=[];
+ for(const l of v.split('\n')){let c='';for(const t of l.match(/\s+|[^\s-]+-?|-/g)||['']){if(!c||w(c+t.trimEnd())<=W){if(!c&&w(t)>W){for(const ch of t){if(c&&w(c+ch)>W){out.push(c);c=''}c+=ch}}else c+=t;continue}if(/^\s/.test(t)){c+=t;continue}out.push(c.trimEnd());c='';if(w(t)>W){for(const ch of t){if(c&&w(c+ch)>W){out.push(c);c=''}c+=ch}}else c=t}out.push(c.trimEnd()||c)}
+ TXL.k=k;TXL.v=out;return out};
+const txW=o=>{if(o.bw)return o.bw-2*TXP*o.s;tfC.font=tfCss(o);return Math.max(.6,...txLines(o).map(l=>tfC.measureText(l).width/100))*o.s};
+const txH=o=>Math.max(o.bh||0,o.s*1.3*txLines(o).length),txDy=o=>(txH(o)-o.s*1.3*txLines(o).length)/2;
 function fontDlg(cur,done){const row=([id,n,k])=>`<button class="fo ${id===(cur||'')?'on':''}" data-f="${id}"><span style="font-family:'JP-${id}',Pretendard">${n} <em>${k?'주 은혜 놀라와':'Amazing Grace'}</em></span></button>`;
  const m=modal('글꼴',`<div class="seg" style="margin-bottom:8px"><button data-g="1" class="on">한글</button><button data-g="0">영문</button></div><div id="fL"></div>`,{cls:'sm'});
  const dr=g=>{m.$('#fL').innerHTML=(g?`<button class="fo ${cur?'':'on'}" data-f=""><span>프리텐다드 <em>주 은혜 놀라와</em></span></button>`:'')+TF.filter(f=>f[2]===g).map(row).join('');m.querySelectorAll('[data-g]').forEach(b=>b.classList.toggle('on',+b.dataset.g===g));TF.forEach(f=>f[2]===g&&tfGet(f[0],1));m.querySelectorAll('[data-f]').forEach(b=>b.onclick=async()=>{const id=b.dataset.f;m.close();if(id)await tfGet(id);done(id)});m.querySelector('.fo.on')?.scrollIntoView({block:'center'})};

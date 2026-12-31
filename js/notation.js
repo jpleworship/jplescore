@@ -298,7 +298,8 @@ function recognize(raw){ // → {syms:[{...,idx:[획번호]}], left:[획번호]}
  const F=raw.map(feats),n=F.length;if(!n)return{syms:[],left:[]};
  const D=Array.from({length:n},()=>[]);for(let i=0;i<n;i++)for(let j=0;j<i;j++)D[i][j]=D[j][i]=gapOf(F[i].P,F[j].P);
  // 가까운 획끼리 묶기
- const par=F.map((_,i)=>i),find=i=>par[i]===i?i:(par[i]=find(par[i]));for(let i=0;i<n;i++)for(let j=0;j<i;j++)if(D[i][j]<.9)par[find(i)]=find(j);
+ const par=F.map((_,i)=>i),find=i=>par[i]===i?i:(par[i]=find(par[i]));const lone=(a,b)=>a.tap&&!b.tap&&!(b.V&&b.b.h>=2.6&&b.b.y0<1.2&&b.b.y1>2.8); // 점은 음표 획과 따로 봄
+ for(let i=0;i<n;i++)for(let j=0;j<i;j++)if(D[i][j]<.9&&!lone(F[i],F[j])&&!lone(F[j],F[i]))par[find(i)]=find(j);
  // 도돌이표 점은 조금 더 멀어도 세로줄에 붙임
  const cl={};for(let i=0;i<n;i++)(cl[find(i)]=cl[find(i)]||[]).push(i);
  const syms=[],left=[];
