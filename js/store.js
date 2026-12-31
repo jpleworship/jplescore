@@ -4,8 +4,12 @@ const I=(n,c='')=>`<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/><
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),clone=o=>JSON.parse(JSON.stringify(o));
 const DB=(()=>{let db=null,mem=null;const ST=['scores','files','notes','sets'];
- const open=()=>new Promise(r=>{const no=()=>{mem={};ST.forEach(s=>mem[s]=new Map());r()};try{const q=indexedDB.open('jplescore',1);q.onupgradeneeded=()=>ST.forEach(s=>q.result.createObjectStore(s,{keyPath:'id'}));q.onsuccess=()=>{db=q.result;db.onversionchange=()=>db.close();r()};q.onerror=no;q.onblocked=no}catch(e){no()}});
- const run=(s,m,f)=>new Promise((r,j)=>{const t=db.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>r(q&&q.result);t.onerror=t.onabort=()=>j(t.error)});
+ const open=()=>new Promise(r=>{const no=()=>{mem={};ST.forEach(s=>mem[s]=new Map());r()};try{const q=indexedDB.open('jplescore',1);q.onupgradeneeded=()=>ST.forEach(s=>q.result.createObjectStore(s,{keyPath:'id'}));q.onsuccess=()=>{db=q.result;keep();r()};q.onerror=no;q.onblocked=no}catch(e){no()}});
+ const keep=()=>{const d=db;d.onclose=()=>{if(db===d)db=null};d.onversionchange=()=>{d.close();if(db===d)db=null}};
+ /* 뒤에 오래 두면 저장소 연결이 끊길 수 있음(아이패드). 한 번 다시 이어서 저장 */
+ const again=()=>new Promise((r,j)=>{const q=indexedDB.open('jplescore');q.onsuccess=()=>{db=q.result;keep();r()};q.onerror=()=>j(q.error)});
+ const run=async(s,m,f)=>{for(let k=0;;k++)try{if(!db)await again();return await tx(s,m,f)}catch(e){if(k||e?.name==='QuotaExceededError'||e?.name==='DataCloneError')throw e;try{db&&db.close()}catch(x){}db=null}};
+ const tx=(s,m,f)=>new Promise((r,j)=>{const t=db.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>r(q&&q.result);t.onerror=t.onabort=()=>j(t.error)});
  return{open,get temp(){return!!mem},all:s=>mem?Promise.resolve([...mem[s].values()]):run(s,'readonly',o=>o.getAll()),get:(s,k)=>mem?Promise.resolve(mem[s].get(k)):run(s,'readonly',o=>o.get(k)),
   put:(s,v)=>(mem?Promise.resolve(void mem[s].set(v.id,v)):run(s,'readwrite',o=>o.put(v))).catch(e=>{toast(e&&e.name==='QuotaExceededError'?'기기 저장 공간이 부족해 저장하지 못했어요':'저장하지 못했어요. 다시 시도해 주세요');throw e}),
   del:(s,k)=>mem?Promise.resolve(void mem[s].delete(k)):run(s,'readwrite',o=>o.delete(k))}})();

@@ -1,21 +1,19 @@
 /* 목록 · 연주목록 · 공유 · 설정 */
 const VERS=[
- ['1.6','2026.12.31',['도형과 스티커를 한 판에','필기는 한 쪽씩','메트로놈 테두리와 쪼개기 음표','글상자 틀 맞춤 · 기본 20포인트','새로 꾸민 설치 안내']],
- ['1.5','2026.12.31',['진짜 손글씨로 배운 음표 인식','테두리로 보는 메트로놈','영어 글꼴 10종','스티커와 돌리기','드럼 음표 도장','예시 악보 ‘나를 크게하심’','홈 화면 추가 안내']],
- ['1.4','2026.12.31',['새 앱 아이콘','다듬은 인트로','공이 튀는 메트로놈','너비를 정하는 글상자','올가미 새 모양','Song Form 순서 끌기','도장 새로 정리']],
- ['1.3','2026.12.31',['올가미','바로 쓰는 글상자','음악 기호 도장 110여 종','악보 간격 정리','계속 울리는 메트로놈','Song Form 고치기','다크모드']],
- ['1.2','2026.12.31',['모양 넣기 · 가리기','글자 흰 바탕','곡 진행 순서줄','다음 곡 표시','첫 음 · 조율']],
+ ['1.7','2026.12.31',['더 빠르고 안정적으로','1초 인트로']],
+ ['1.6','2026.12.31',['도형 · 스티커','한 쪽씩 필기']],
+ ['1.5','2026.12.31',['손글씨 인식 향상','드럼 음표','영어 글꼴']],
+ ['1.4','2026.12.31',['새 아이콘','글상자 개선']],
+ ['1.3','2026.12.31',['올가미','음악 기호 110종','다크모드']],
+ ['1.2','2026.12.31',['Song Form','튜너']],
  ['1.1','2026.12.31',['자동 업데이트']],
- ['1.0','2026.12.31',['꽉 찬 악보 화면','메뉴 자동 숨김','로고로 첫 화면 이동']],
- ['0.9.1','2026.12.30',['편집 화면 뒤로 가기','새 기본 로고']],
- ['0.9','2026.12.30',['글상자 · 무료 글꼴 39종','로고 디자인 고르기','가운데 기준 자르기']],
- ['0.8','2026.12.30',['음표 그리기 모드','오선지 여러 장 · 쪽 추가','새 로고와 인트로']],
- ['0.7','2026.12.30',['새 손글씨 인식','4마디 · 8마디 악보','끌어서 크기 조절']],
- ['0.5','2026.12.30',['빗금 리듬 음표','곡 구성 도장','부분 지우개']],
- ['0.4','2026.12.30',['연주목록','PDF · 그림 보내기','자르기']],
- ['0.3','2026.12.30',['콘티 합치기','악보 위 작은 오선']],
- ['0.2','2026.12.30',['설치 · 오프라인']],
- ['0.1','2026.12.30',['첫 버전']]];
+ ['1.0','2026.12.31',['전체 화면 악보']],
+ ['0.9','2026.12.30',['글꼴 39종']],
+ ['0.8','2026.12.30',['음표 그리기']],
+ ['0.7','2026.12.30',['손글씨 인식']],
+ ['0.5','2026.12.30',['도장']],
+ ['0.4','2026.12.30',['연주목록','PDF 내보내기']],
+ ['0.2','2026.12.30',['오프라인']]];
 const DON=['경기북부 지역을 섬기며 예배를 세우는 차세대 문화사역팀 제이플워십은 모두 “예수님의 사람들(Jesus people)”이라는 고백 아래, 건강한 교회의 청년들이 자발적으로 모인 초교파 예배 공동체입니다.','의기청연과 양기연 집회를 통해 하나 된 예배자들이 모였으며, “자기의 기쁘신 뜻을 위하여 너희에게 소원을 두고 행하게 하시나니”(빌 2:13)라는 말씀처럼, 하나님께서 우리 마음에 심어주신 소망을 따라 지역을 품고 예배를 세우며, 다음 세대와 함께 주님의 이름만을 온전히 높이는 것이 우리의 사명입니다.'];
 let TAB='scores',FIL=null,PICK=null;
 const meta=s=>[s.artist,s.key,s.bpm?s.bpm+' BPM':''].filter(Boolean).join(' · ');
@@ -107,7 +105,7 @@ function settings(){const m=modal('설정',`${appRows()}<label class="f">내 이
  m.$('#gL').onclick=logoDlg;m.$('#gP').onclick=()=>{const q=modal('블루투스 페달',`<p>패드의 블루투스 설정에서 페달을 연결하면 대부분 바로 넘어가요. 안 넘어가면 아래 버튼을 누르고 페달을 한 번 밟아 주세요.</p><div class="row"><button class="btn" data-w="prev">이전 페달 정하기</button><button class="btn pri" data-w="next">다음 페달 정하기</button></div><p class="hint" id="pS" style="margin:12px 0 0" role="status"></p><button class="btn" id="pD" style="margin-top:12px">처음 설정으로</button>`,{cls:'sm',onclose:()=>learn=null});q.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{q.$('#pS').textContent='지금 페달을 밟아 주세요.';learn=k=>{const o=b.dataset.w==='next'?'prev':'next';SET[o]=SET[o].filter(x=>x!==k);if(!SET[b.dataset.w].includes(k))SET[b.dataset.w]=[...SET[b.dataset.w],k];saveSet();learn=null;q.$('#pS').textContent=`${KN[k]||k} 신호를 ${b.dataset.w==='next'?'다음':'이전'} 쪽으로 정했어요.`;kk()}});q.$('#pD').onclick=()=>{SET.next=DEFS.next.slice();SET.prev=DEFS.prev.slice();saveSet();kk();q.$('#pS').textContent='처음 설정으로 돌렸어요.'}};
  m.$('#gB').onclick=async()=>{toast('백업 파일을 만드는 중이에요');try{const b=await pack({sets:SETS,scores:SC,files:true,notes:true,backup:true});if(await saveFile(`제이플스코어 백업 ${today()}.zip`,b))toast('백업 파일을 저장했어요')}catch(e){toast('백업하지 못했어요')}};m.$('#gR').onclick=()=>pickFiles('.zip,application/zip',false,async f=>{try{await importPack(await f[0].arrayBuffer());m.close()}catch(e){toast('제이플스코어 파일이 아니에요')}})}
 $('bSet').onclick=settings;$('bAdd').onclick=()=>addMenu(TAB==='sets'&&SP.id?SETS.find(s=>s.id===SP.id):undefined);$('q').oninput=renderList;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{TAB=b.dataset.tab;SP.id=null;SP.edit=false;$('q').value='';renderList()});
-$('bVer').textContent='v'+VERS[0][0];$('bVer').onclick=()=>modal('업데이트 기록',VERS.map(([v,d,l],i)=>`<div class="ver ${i?'':'now'}"><b>${v}</b><div>${l.map(x=>`<span>${x}</span>`).join('')}</div><small>${d.slice(5)}</small></div>`).join('')+'<p class="hint" style="margin-top:14px">손글씨 인식 학습 자료: MUSCIMA++ · CVC-MUSCIMA (CC BY-NC-SA 4.0)<br>무료 자료: Bravura · Pretendard · Google Fonts 글꼴 (SIL OFL), PDF.js (Apache 2.0), Tabler Icons · fflate · pdf-lib (MIT)</p>');
+$('bVer').textContent='v'+VERS[0][0];$('bVer').onclick=()=>modal('업데이트 기록',VERS.map(([v,d,l],i)=>`<div class="ver ${i?'':'now'}"><b>${v}</b><div><span>${l.join(' · ')}</span></div><small>${d.slice(5)}</small></div>`).join('')+'<p class="hint" style="margin-top:14px">손글씨 인식 학습 자료: MUSCIMA++ · CVC-MUSCIMA (CC BY-NC-SA 4.0)<br>무료 자료: Bravura · Pretendard · Google Fonts 글꼴 (SIL OFL), PDF.js (Apache 2.0), Tabler Icons · fflate · pdf-lib (MIT)</p>');
 $('bDon').onclick=()=>{const m=modal('후원하기',`<p><b>이 프로그램은 예배를 위해 만들어졌습니다.</b></p>${DON.map(p=>`<p>${p}</p>`).join('')}<div class="acct"><div><small class="hint">후원 계좌</small><b>신협 131022309193</b><small>제이플워십</small></div><button class="btn pri" id="aC">계좌번호 복사</button></div><p style="margin:0" class="hint">문의 010-9465-2802 주찬양</p>`);m.$('#aC').onclick=()=>{const no=()=>toast('복사가 막혔어요. 계좌번호를 길게 눌러 복사해 주세요');try{navigator.clipboard.writeText('131022309193').then(()=>toast('계좌번호를 복사했어요'),no)}catch(e){no()}}};
 document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();if(!V.on&&e.dataTransfer.files.length)importFiles(e.dataTransfer.files)});
 (async()=>{await DB.open();try{[SC,SETS]=await Promise.all([DB.all('scores'),DB.all('sets')])}catch(e){}
