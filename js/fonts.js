@@ -12,7 +12,7 @@ const TXP=.12,TXL={k:'',v:null};
 const txLines=o=>{const v=String(o.v||' ');if(!o.bw)return v.split('\n');const css=tfCss(o),k=css+'|'+o.bw+'|'+o.s+'|'+!!tfOk[o.f]+'|'+v;if(TXL.k===k)return TXL.v;tfC.font=css;const W=(o.bw-2*TXP*o.s)/o.s*100,w=t=>tfC.measureText(t).width,out=[];
  for(const l of v.split('\n')){let c='';for(const t of l.match(/\s+|[^\s-]+-?|-/g)||['']){if(!c||w(c+t.trimEnd())<=W){if(!c&&w(t)>W){for(const ch of t){if(c&&w(c+ch)>W){out.push(c);c=''}c+=ch}}else c+=t;continue}if(/^\s/.test(t)){c+=t;continue}out.push(c.trimEnd());c='';if(w(t)>W){for(const ch of t){if(c&&w(c+ch)>W){out.push(c);c=''}c+=ch}}else c=t}out.push(c.trimEnd()||c)}
  TXL.k=k;TXL.v=out;return out};
-const txW=o=>{if(o.bw)return o.bw-2*TXP*o.s;tfC.font=tfCss(o);return Math.max(.6,...txLines(o).map(l=>tfC.measureText(l).width/100))*o.s};
+const TXH='내용을 입력하세요',txW=o=>{if(o.bw)return o.bw-2*TXP*o.s;tfC.font=tfCss(o);if(!String(o.v||''))return tfC.measureText(TXH).width/100*o.s;return Math.max(.6,...txLines(o).map(l=>tfC.measureText(l).width/100))*o.s};
 const txH=o=>Math.max(o.bh||0,o.s*1.3*txLines(o).length),txDy=o=>(txH(o)-o.s*1.3*txLines(o).length)/2;
 function fontDlg(cur,done){const row=([id,n,k])=>`<button class="fo ${id===(cur||'')?'on':''}" data-f="${id}"><span style="font-family:'JP-${id}',Pretendard">${n} <em>${k?'주 은혜 놀라와':'Amazing Grace'}</em></span></button>`;
  const m=modal('글꼴',`<div class="seg" style="margin-bottom:8px"><button data-g="1" class="on">한글 글꼴</button><button data-g="0">영어 글꼴</button></div><div id="fL"></div>`,{cls:'sm'});
