@@ -11,7 +11,7 @@ const segH=(cur,o)=>`<div class="seg sg2">${o.map(([k,n])=>`<button data-so="${k
 function dragRows(box,sel,move){const rows=[...box.querySelectorAll(sel)];rows.forEach((r,k)=>{const g=r.querySelector('.g');if(!g)return;
  g.onkeydown=e=>{const d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(d&&rows[k+d]){e.preventDefault();e.stopPropagation();move(k,k+d);box.querySelectorAll(sel+' .g')[k+d]?.focus()}};
  g.onpointerdown=e=>{e.preventDefault();try{g.setPointerCapture(e.pointerId)}catch(z){}const h=r.offsetHeight,y=e.clientY;let to=k;r.classList.add('drag');g.onpointermove=q=>{const d=q.clientY-y;r.style.transform=`translateY(${d}px)`;to=clamp(k+Math.round(d/h),0,rows.length-1);rows.forEach((o,i)=>{if(o!==r)o.style.transform=i>k&&i<=to?`translateY(${-h}px)`:i<k&&i>=to?`translateY(${h}px)`:''})};
-  g.onpointerup=g.onpointercancel=()=>{g.onpointermove=g.onpointerup=g.onpointercancel=null;move(k,to)}}})}
+  g.onpointerup=g.onpointercancel=q=>{g.onpointermove=g.onpointerup=g.onpointercancel=null;move(k,q.type==='pointerup'?to:k)}}})}
 const mvA=(a,i,j)=>{a.splice(j,0,a.splice(i,1)[0]);return a};
 function drawSets(root,o={}){const redo=()=>drawSets(root,o),S=SP.id&&SETS.find(s=>s.id===SP.id);if(!S)SP.id=null;const on=(q,f)=>{const e=root.querySelector(q);if(e)e.onclick=f};
  if(!S){const q=norm(o.q||''),L=sortedSets().filter(s=>!q||norm(s.title).includes(q));

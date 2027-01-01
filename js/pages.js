@@ -39,7 +39,7 @@ async function mergeNew(list,title,into){
   if((n.pages[p]||[]).length)pages[i]=clone(n.pages[p]);
   n.layers.forEach(l=>{if((l.pages[p]||[]).length){lay[l.name]=lay[l.name]||{name:l.name,on:l.on,pages:{}};lay[l.name].pages[i]=clone(l.pages[p])}})}
  const one=list.every(q=>q.s===list[0].s)?byId(list[0].s):null;
- const tmp=await addPdf(buf,{title,...(one?{artist:one.artist,genre:one.genre,tag:one.tag,key:one.key,bpm:one.bpm,time:one.time}:{})});let res=tmp;
+ const tmp=await addPdf(buf,{title,...(one?{artist:one.artist,genre:one.genre,tag:one.tag,key:one.key,bpm:one.bpm,time:one.time,...(one.form?{form:one.form}:{})}:{})});let res=tmp;
  if(into){const f=await DB.get('files',tmp.id);await DB.put('files',{id:into.id,data:f.data});Object.assign(into,{kind:'pdf',pages:tmp.pages,ratios:tmp.ratios,hash:tmp.hash,th:tmp.th,title});delete into.crops;
   await DB.del('files',tmp.id);await DB.del('scores',tmp.id);SC=SC.filter(s=>s!==tmp);drop(into.id);drop(tmp.id);await DB.put('scores',into);res=into}
  if(into&&!Object.keys(cut).length)delete res.cut;if(Object.keys(cut).length){res.cut=cut;await DB.put('scores',res)}
@@ -140,7 +140,6 @@ const slPut=b=>{const[x,y,w,h]=boxOf(b._o),m=.004,W=b._e.pw;Object.assign(b.styl
 function miniTabs(){slBoxes();wrap.querySelectorAll('.mtab').forEach(b=>b.remove());if(V.mode!=='ink'||INK.tool!=='ms')return;(V.vis||[]).forEach(e=>{const n=V.notes[e.x.s];if(!n)return;(n.pages[e.x.p]||[]).forEach(o=>{if(o.t!=='m')return;const b=document.createElement('button');b.className='mtab';b.setAttribute('aria-label','이 오선 옮기기 · 크기 바꾸기');b.innerHTML=I('arrows-move');const put=()=>Object.assign(b.style,{left:(o.x+o.w/2)*e.pw+'px',top:o.y*e.pw+'px'});put();
   b.onpointerdown=ev=>{ev.preventDefault();ev.stopPropagation();flushMini();const[px,py]=toPage(e,ev.clientX,ev.clientY),z={x:o.x,y:o.y};let mv=0;V.act=e;inkSel({o,e,n});try{b.setPointerCapture(ev.pointerId)}catch(q){}
    b.onpointermove=q=>{const[x,y]=toPage(e,q.clientX,q.clientY);if(!mv){if(Math.hypot(x-px,y-py)<.004)return;V.act=e;pushHist();mv=1}o.x=z.x+x-px;o.y=z.y+y-py;put();frame();drawNotes(e)};b.onpointerup=b.onpointercancel=()=>{b.onpointermove=null;if(mv)DB.put('notes',n)}};e.inn.append(b)})})}
-function selBox(c,w,o){const[x,y,a,b]=boxOf(o),m=.008;c.save();c.strokeStyle='#6338f0';c.lineWidth=Math.max(2,w/500);c.setLineDash([w/90,w/140]);c.strokeRect((x-m)*w,(y-m)*w,(a+2*m)*w,(b+2*m)*w);c.restore()}
 function inkSel(s){
  if(INK.grp)grpSet(null);if(!s&&!INK.sel)return;$('selb')?.remove();const old=INK.sel;INK.sel=s;if(old&&old.o.t==='t'&&old.o!==s?.o&&!String(old.o.v||'').trim()){const P=old.n.pages[old.e.x.p]||[],i=P.indexOf(old.o);if(i>=0)P.splice(i,1);if(V.hist.length&&V.hist[V.hist.length-1].p===old.e.x.p)V.hist.pop();DB.put('notes',old.n);undoBtns()}saveFlush();if(V.mode==='ink'&&INK.tool==='tx'&&old?.o!==s?.o)txRow();$('frm')?.remove();if(old&&(!s||old.e!==s.e))drawNotes(old.e);if(!s){txBox();return}if(s.o.t==='t'&&INK.tool==='tx'){drawNotes(s.e);frame();return}
  const o=s.o,d=document.createElement('div'),b=(a,h,l)=>`<button data-a="${a}" aria-label="${l}">${h}</button>`;d.className='sel';d.id='selb';

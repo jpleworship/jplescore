@@ -38,7 +38,8 @@ function drawText(c,w,o,col,nt){const live=nt!==undefined&&$('txE')?._o===o;if(!
  txLines(o).forEach((l,i)=>{const lw=c.measureText(l).width/w,X=(o.x+(o.al==='c'?(W-lw)/2:o.al==='r'?W-lw:0))*w,Y=(o.y+dy+i*o.s*1.3)*w;c.fillText(l,X,Y);if(o.ul){c.lineWidth=Math.max(1,o.s*w*.055);c.beginPath();c.moveTo(X,Y+o.s*w*.14);c.lineTo(X+lw*w,Y+o.s*w*.14);c.stroke()}})}
 
 /* ---- 저장: 글자를 칠 때는 잠깐 모아 저장하고, 화면을 떠나면 바로 저장 ---- */
-const SVQ=new Map();function saveSoon(n){clearTimeout(SVQ.get(n));SVQ.set(n,setTimeout(()=>{SVQ.delete(n);DB.put('notes',n).catch(()=>{})},250))}
+const SVQ=new Map();/* 펜이 닿아 있는 동안은 조금 미뤄 획이 끊기지 않게 함(길어도 2초쯤) */
+function saveSoon(n,k=0){if(k||!SVQ.has(n))SVQ.set(n,setTimeout(()=>{if(pDown&&k<7)return saveSoon(n,k+1);SVQ.delete(n);DB.put('notes',n).catch(()=>{})},k?250:350))}
 function saveFlush(){for(const[n,t]of SVQ){clearTimeout(t);DB.put('notes',n).catch(()=>{})}SVQ.clear()}
 addEventListener('pagehide',saveFlush);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveFlush()});
 

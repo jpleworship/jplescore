@@ -36,6 +36,9 @@ async function saveFile(name,blob){name=name.replace(/[\\/:*?"<>|#&]/g,' ').trim
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000);return true}
 const sha=async b=>{try{return[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;const u=new Uint8Array(b);for(let i=0;i<u.length;i++)h=(h*33^u[i])>>>0;return'h'+h+'_'+u.length}};
 /* 창 */
-function modal(title,html,o={}){const d=document.createElement('div');d.className='modal';d.innerHTML=`<div class="mbox ${o.cls||''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="ib" data-x aria-label="닫기">${I('x')}</button></header><div class="mbody">${html}</div>${o.foot?`<footer>${o.foot}</footer>`:''}</div>`;document.body.append(d);
+function modal(title,html,o={}){const d=document.createElement('div');d.className='modal';d.innerHTML=`<div class="mbox ${o.cls||''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="ib" data-x aria-label="닫기">${I('x')}</button></header><div class="mbody">${html}</div>${o.foot?`<footer>${o.foot}</footer>`:''}</div>`;document.body.append(d);$('toast').classList.remove('on');if(typeof backArm==='function')backArm();
  d.close=()=>{d.remove();o.onclose&&o.onclose()};d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-x]'))d.close()});d.$=s=>d.querySelector(s);return d}
 const ask=(title,msg,ok='확인',red)=>new Promise(r=>{let v=false;const m=modal(title,`<p>${esc(msg)}</p>`,{cls:'sm',foot:`<button class="btn" data-x>취소</button><button class="btn ${red?'red':'pri'}" id="askOk">${esc(ok)}</button>`,onclose:()=>r(v)});m.$('#askOk').onclick=()=>{v=true;m.close()}});
+
+/* Esc: 맨 위 창부터 닫음 */
+addEventListener('keydown',e=>{if(e.key!=='Escape'||e.isComposing)return;const m=[...document.querySelectorAll('.modal')].pop();if(m){e.preventDefault();e.stopImmediatePropagation();m.close()}},true);
