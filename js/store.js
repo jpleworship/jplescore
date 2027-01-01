@@ -17,6 +17,8 @@ const LS='jplescore.',DEFS={name:'',half:false,mode:'auto',finger:false,night:fa
 let SET={...DEFS};try{SET={...DEFS,...JSON.parse(localStorage.getItem(LS+'set')||'{}')}}catch(e){}
 /* 1.8의 다크모드 단추를 없애면서 한 번 꺼 둠(보기 메뉴에서 다시 켤 수 있음) */
 try{if(!localStorage.getItem(LS+'dk19')){SET.night=false;localStorage.setItem(LS+'dk19','1');localStorage.setItem(LS+'set',JSON.stringify(SET))}}catch(e){}
+/* 글상자 기본 크기가 20에서 12포인트로 바뀜: 예전에 기억해 둔 크기는 한 번만 비움 */
+try{if(!localStorage.getItem(LS+'tx12')){if(SET.pen)delete SET.pen.ts;localStorage.setItem(LS+'tx12','1');localStorage.setItem(LS+'set',JSON.stringify(SET))}}catch(e){}
 const saveSet=()=>{try{localStorage.setItem(LS+'set',JSON.stringify(SET))}catch(e){}};
 let toastT;function toast(m,act,fn){const t=$('toast');t.textContent=m;if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{t.classList.remove('on');fn()};t.append(b)}t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),act?6000:2800)}
 let dl=null;const inFrame=!!(window.claude&&window.claude.use);if(inFrame)window.claude.use('downloads').then(d=>dl=d).catch(()=>{});

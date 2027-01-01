@@ -186,3 +186,6 @@ body:has(#view:not([hidden])) #toast{bottom:calc(150px + var(--sb))}
 .lgh{font-size:15px;font-weight:700;margin:16px 0 8px}.lga{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.lga button{flex:0 1 calc(33.33% - 7px);min-width:138px;border-radius:14px;overflow:hidden;background:#000;color:#fff;display:flex;flex-direction:column;box-shadow:0 0 0 1px var(--line)}.lga canvas{width:100%;aspect-ratio:1.5;display:block}.lga span{padding:8px 0 10px;font-size:14px;font-weight:650}.lga .on{box-shadow:0 0 0 3px var(--acc)}
 .pdt{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:var(--soft);margin:4px 0 14px;font-weight:650}.pdt i{width:14px;height:14px;border-radius:50%;background:var(--line);flex:none;transition:background .1s}.pdt.hit i{background:#1fb455;box-shadow:0 0 0 6px #1fb45533}.pdh{padding-left:20px;margin:6px 0 14px;line-height:1.6}#pedC{position:fixed;left:0;top:0;width:1px;height:1px;opacity:.01;border:0;padding:0;font-size:16px;z-index:-1}
 #view:focus{outline:none}
+
+/* 자판 위 자리가 좁을 때는 글자 줄만 남김 */
+#view.kbs .vt,#view.kbs #toolbar>:not(#txr),#view.kbs #sfm{display:none!important}

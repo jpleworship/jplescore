@@ -14,7 +14,12 @@ let wl=null;async function lock(on){try{if(on){wl=await navigator.wakeLock.reque
 document.addEventListener('visibilitychange',()=>{if(V.on&&!document.hidden)lock(1)});
 function clearEls(){V.els.forEach(dropEl);V.els.clear();wrap.querySelectorAll('.hline').forEach(e=>e.remove())}
 function resetZ(){V.z=1;V.tx=0;V.ty=0}
-const layMode=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(V.mode==='edit')return w>h?'wide':'one';if(V.mode==='ink'&&V.list.length>1&&(SET.mode==='two'||SET.mode==='auto'&&w>h*1.15))return'one';if(SET.mode==='auto')return w>h*1.15?(V.list.length<2?'wide':'two'):'one';return SET.mode};
+/* 배치에 쓰는 높이: 자판이 올라오거나 글자·도장 줄이 더 생겨도 악보 크기가 그대로이게, 그만큼은 줄지 않은 것으로 침 */
+let RH={};function layH(){const ed=V.mode!=='view',k=innerWidth+V.mode,h=stage.clientHeight+(ed?[...$('toolbar').children].slice(1).reduce((s,q)=>s+q.offsetHeight,0):0),a=document.activeElement;
+ if(vvOn||h<RH.h&&a&&a.id!=='pedC'&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&matchMedia('(pointer:coarse)').matches)return RH.k===k?RH.h:vvOn?h+innerHeight-$('view').clientHeight:h;
+ RH={k,h};return h}
+const overH=()=>V.mode!=='view'&&V.md==='one'&&(V.vis||[]).some(e=>e.rect&&e.rect.h>stage.clientHeight+4);
+const layMode=()=>{const w=stage.clientWidth,h=layH();if(V.mode==='edit')return w>h?'wide':'one';if(V.mode==='ink'&&V.list.length>1&&(SET.mode==='two'||SET.mode==='auto'&&w>h*1.15))return'one';if(SET.mode==='auto')return w>h*1.15?(V.list.length<2?'wide':'two'):'one';return SET.mode};
 const keyOf=x=>`${x.k}|${x.s}|${x.p}|${x.key}`;
 function pageEl(x){const k=keyOf(x);let e=V.els.get(k);if(e){V.els.delete(k);V.els.set(k,e);return e}
  const el=document.createElement('div');el.className='page';el.innerHTML='<div class="in"><canvas class="b"></canvas><canvas class="n"></canvas></div>';e={x,el,inn:el.firstChild,b:el.querySelector('.b'),n:el.querySelector('.n'),w:0};el._e=e;wrap.append(el);V.els.set(k,e);return e}
@@ -42,7 +47,7 @@ async function bodyOf(x,sc,r){const c=await autoCrop(sc,x.p),b={l:c.l,t:c.t,r:c.
  for(const k in b)b[k]=clamp(b[k],0,.45);return b}
 const canPan=()=>V.z>1.02||V.mode!=='view'&&V.over||V.md==='wide'||V.over;
 let barT;const barHide=ms=>{clearTimeout(barT);barT=setTimeout(()=>{if(!V.on||V.mode!=='view'||document.querySelector('.modal')||$('panel')||($('met')&&!$('met').hidden))return;$('view').classList.add('clean');if(!SET.tipBar){SET.tipBar=1;saveSet();toast('가운데를 누르면 메뉴가 다시 나와요')}},ms)};
-let showN=0;async function show(){if(!V.on)return;const my=++showN,W=stage.clientWidth,H=stage.clientHeight,md=layMode();V.md=md;V.i=clamp(V.i,0,V.list.length-1);
+let showN=0;async function show(){if(!V.on)return;const my=++showN,W=stage.clientWidth,H=layH(),md=layMode();V.md=md;V.lay=W+'|'+H+'|'+md+'|'+V.mode;V.i=clamp(V.i,0,V.list.length-1);
  const vis=[V.list[V.i]];if(md==='two'&&V.list[V.i+1])vis.push(V.list[V.i+1]);const nx=V.half&&md==='one'?V.list[V.i+1]:null;
  const all=[...vis,...(nx?[nx]:[])],pos=[];for(const x of all){const sc=byId(x.s),tr=sc.crop&&!sc.cut?.[x.p]&&md==='one',c=V.mode==='edit'||tr?{l:0,t:0,r:0,b:0}:await cropOf(sc,x.p),r=getR(sc,x.p);const free=!c.l&&!c.t&&!c.r&&!c.b,ft=tr?'trim':SET.fit||'best';pos.push({x,c,r,bd:md==='one'&&free&&(ft==='best'||tr)?await bodyOf(x,sc,r):null,ft:free||ft==='full'?ft:'page',asp:(r*(1-c.t-c.b))/(1-c.l-c.r)})}
  if(my!==showN)return;const g=md==='two'?10:0,pad=0,cw=md==='two'?(W-g-pad*2)/2:W-pad*2,ch=H-pad*2;
@@ -52,7 +57,7 @@ let showN=0;async function show(){if(!V.on)return;const my=++showN,W=stage.clien
  pos.forEach((q,k)=>{const e=pageEl(q.x),[w,h]=sz[k],half=nx&&k===pos.length-1;let x=md==='two'?(W-tw)/2+(k?sz[0][0]+g:0):w>W+1&&q.bd?clamp(W/2-w*(q.bd.l+1-q.bd.r)/2,W-w,0):(W-w)/2,y=md==='wide'?0:h<=H?(H-h)/2:q.ft==='full'?0:clamp(Math.min(H/2-h*((q.bd?q.bd.t+1-q.bd.b:1)/2)+Math.max(0,h*(1-(q.bd?q.bd.t+q.bd.b:0))-H)/2,0),H-h,0);const pw=w/(1-q.c.l-q.c.r),ph=pw*getR(byId(q.x.s),q.x.p);
   Object.assign(e.el.style,{display:'block',left:x+'px',top:y+'px',width:w+'px',height:h+'px'});Object.assign(e.inn.style,{width:pw+'px',height:ph+'px',left:-q.c.l*pw+'px',top:-q.c.t*ph+'px'});e.rect={x,y,w,h};e.pw=pw;
   if(half){e.el.classList.add('halfed');const l=document.createElement('div');l.className='hline';Object.assign(l.style,{left:x+'px',top:y+h/2-1+'px',width:w+'px'});wrap.append(l)}jobs.push(render(e,pw))});
- stage.classList.toggle('pap',md==='one'&&V.mode==='view');$('view').classList.toggle('dk',!!SET.night);V.vis=pos.map(q=>pageEl(q.x));V.els.forEach(e=>{if(!V.vis.includes(e)&&e.run)rStop(e)});trimEls();applyZ();bottom();await Promise.all(jobs);if(my!==showN)return;frame();miniTabs();txSee();
+ stage.classList.toggle('pap',md==='one'&&V.mode==='view');$('view').classList.toggle('dk',!!SET.night);V.vis=pos.map(q=>pageEl(q.x));V.els.forEach(e=>{if(!V.vis.includes(e)&&e.run)rStop(e)});trimEls();if(overH())V.over=true;applyZ();bottom();await Promise.all(jobs);if(my!==showN)return;frame();miniTabs();txSee();
  // 이웃 쪽 미리 그리기
  const step=md==='two'?2:1;for(const j of[V.i+step,V.i+step+(md==='two'?1:0),V.i-1]){const x=V.list[j];if(!x||all.includes(x))continue;const e=pageEl(x);if(e.el.style.display!=='block'){e.el.style.display='none';const pw=V.vis[0].pw;e.near=my;await render(e,pw)}if(my!==showN)return}
  trimEls()}
@@ -145,4 +150,4 @@ addEventListener('keydown',e=>{PED.down=performance.now();if(PED.test&&!pedType(
  if(e.key==='Escape'){if($('panel')){closePanel();return}V.mode!=='view'?setMode('view'):closeView();return}
  if(e.ctrlKey||e.metaKey||e.altKey)return;const k=pedKey(e);if(SET.next.includes(k)||SET.prev.includes(k)||e.target.id==='pedC')e.preventDefault();if(!e.repeat&&pedal(k))e.preventDefault()},true);
 ['vt'].forEach(k=>$(k).addEventListener('pointerdown',()=>{if(V.mode==='view'&&!$('view').classList.contains('clean'))barHide(6000)}));
-let rsT;new ResizeObserver(()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(V.on){V.half=0;show()}},60)}).observe(stage);
+let rsT;new ResizeObserver(()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(!V.on)return;if(V.mode!=='view'&&V.md==='one'&&V.lay===stage.clientWidth+'|'+layH()+'|'+layMode()+'|'+V.mode){V.over=overH();applyZ();frame();txSee();return}V.half=0;show()},60)}).observe(stage);

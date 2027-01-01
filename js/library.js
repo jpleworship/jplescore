@@ -1,5 +1,6 @@
 /* 목록 · 연주목록 · 공유 · 설정 */
 const VERS=[
+ ['2.0','2027.01.01',['글자 넣어도 악보 크기 그대로','기본 글자 12pt','인트로 5종 추가']],
  ['1.9','2027.01.01',['새 인트로 5종','블루투스 페달 강화','투명 Song Form']],
  ['1.8','2026.12.31',['밴드 손글씨 인식','선택 · 복제','다크모드 버튼']],
  ['1.7','2026.12.31',['더 빠르고 안정적으로','1초 인트로']],
@@ -96,8 +97,8 @@ async function importPack(buf){const Z=await new Promise((r,j)=>fflate.unzip(new
 /* 설정 · 안내 */
 const KN={' ':'스페이스',ArrowRight:'→',ArrowLeft:'←',ArrowDown:'↓',ArrowUp:'↑',PageDown:'PageDown',PageUp:'PageUp'};
 /* 로고 디자인 */
-function logoDlg(){const c=introGet(),st=[],m=modal('인트로와 로고',`<div class="lgh" style="margin-top:0">움직임</div><div class="lga">${INTRO_A.map(([k,n],i)=>`<button data-a="${k}"><canvas></canvas><span>${i+1}. ${n}</span></button>`).join('')}</div><div class="lgh">글씨</div><div class="lgd">${INTRO_D.map(d=>`<button data-d="${d[0]}" aria-label="${d[2]}"><i style="-webkit-mask-image:url(logo/${d[0]}.png);mask-image:url(logo/${d[0]}.png);aspect-ratio:${d[1]}"></i></button>`).join('')}</div><div class="lgh">색</div><div class="lgc">${INTRO_C.map(k=>`<button class="dot" data-k="${k}" style="--c:${k}" aria-label="색 ${k}"></button>`).join('')}</div>`,{cls:'lg',foot:`<button class="btn" id="lgV">${I('player-play')}크게 보기</button><button class="btn pri" id="lgO">이걸로 할게요</button>`,onclose(){st.forEach(f=>f())}});
- m.querySelectorAll('.lga canvas').forEach((k,i)=>st.push(introLoop(k,INTRO_A[i][0],()=>c,i*.25)));
+function logoDlg(){const c=introGet(),st=[],m=modal('인트로와 로고',`${[['새로운 움직임',5,10],['지난번 움직임',0,5]].map(([h,a,b])=>`<div class="lgh" ${a?'style="margin-top:0"':''}>${h}</div><div class="lga">${INTRO_A.slice(a,b).map(([k,n],i)=>`<button data-a="${k}"><canvas></canvas><span>${a+i+1}. ${n}</span></button>`).join('')}</div>`).join('')}<div class="lgh">글씨</div><div class="lgd">${INTRO_D.map(d=>`<button data-d="${d[0]}" aria-label="${d[2]}"><i style="-webkit-mask-image:url(logo/${d[0]}.png);mask-image:url(logo/${d[0]}.png);aspect-ratio:${d[1]}"></i></button>`).join('')}</div><div class="lgh">색</div><div class="lgc">${INTRO_C.map(k=>`<button class="dot" data-k="${k}" style="--c:${k}" aria-label="색 ${k}"></button>`).join('')}</div>`,{cls:'lg',foot:`<button class="btn" id="lgV">${I('player-play')}크게 보기</button><button class="btn pri" id="lgO">이걸로 할게요</button>`,onclose(){st.forEach(f=>f())}});
+ m.querySelectorAll('.lga canvas').forEach((k,i)=>st.push(introLoop(k,k.parentNode.dataset.a,()=>c,i*.25)));
  const dr=()=>{m.querySelectorAll('[data-a]').forEach(b=>b.classList.toggle('on',b.dataset.a===c.a));m.querySelectorAll('[data-d]').forEach(b=>{b.classList.toggle('on',b.dataset.d===c.d);b.style.color=c.c});m.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===c.c))};dr();
  m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const again=c.a===b.dataset.a;c.a=b.dataset.a;dr();if(again)introPlay(c.d,c.c,null,c.a)});m.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{c.d=b.dataset.d;dr()});m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{c.c=b.dataset.k;dr()});
  m.$('#lgV').onclick=()=>introPlay(c.d,c.c,null,c.a);m.$('#lgO').onclick=()=>{let ok=1;try{localStorage.setItem('jplescore.logo',JSON.stringify(c))}catch(e){ok=0}logo2();m.close();toast(ok?'인트로와 로고를 바꿨어요. 다음에 켤 때부터 나와요':'이 브라우저에서는 저장할 수 없어요')}}
